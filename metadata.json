@@ -1,0 +1,6 @@
+{
+  "name": "Lumina Album Studio",
+  "description": "Ứng dụng thiết kế album ảnh kỹ thuật số chuyên nghiệp với giao diện kéo thả trực quan, tùy chỉnh khổ in độ phân giải cao, tự động dàn trang thông minh và xuất PDF chuẩn nhà in.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
