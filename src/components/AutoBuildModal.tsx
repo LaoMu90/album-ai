@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { X, Wand2 } from 'lucide-react';
-import { AutoBuildDensity, AutoBuildOptions } from '../types/album';
-import { PAPER_COLOR_SWATCHES } from '../data/presets';
+import {
+  AlbumConceptStyle,
+  AutoBuildDensity,
+  AutoBuildOptions,
+  PaperTextureId,
+} from '../types/album';
+import { PAPER_TEXTURE_PRESETS } from '../data/creativeAssets';
 
 interface AutoBuildModalProps {
   totalPhotoCount: number;
@@ -19,13 +24,18 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
   onClose,
 }) => {
   const [source, setSource] = useState<'all' | 'unused'>('all');
+  const [concept, setConcept] = useState<AlbumConceptStyle>('korean');
   const [density, setDensity] = useState<AutoBuildDensity>('balanced');
   const [includeCover, setIncludeCover] = useState(true);
-  const [coverTitle, setCoverTitle] = useState(defaultTitle || 'MINH ANH & QUỐC BẢO');
-  const [coverSubtitle, setCoverSubtitle] = useState('KỶ NIỆM 2026');
-  const [backgroundColor, setBackgroundColor] = useState('#FFFFFF');
+  const [includeAccentTypos, setIncludeAccentTypos] = useState(true);
+  const [coverTitle, setCoverTitle] = useState(defaultTitle || 'Trăm Năm Hạnh Phúc');
+  const [coverSubtitle, setCoverSubtitle] = useState('MINH ANH & QUỐC BẢO · 2026');
+  const [backgroundTextureId, setBackgroundTextureId] = useState<PaperTextureId>('korean-silk');
   const [marginMm, setMarginMm] = useState(12);
   const [gapMm, setGapMm] = useState(5);
+
+  const selectedTexture =
+    PAPER_TEXTURE_PRESETS.find((t) => t.id === backgroundTextureId) ?? PAPER_TEXTURE_PRESETS[0];
 
   const selectedCount = source === 'unused' ? unusedPhotoCount : totalPhotoCount;
   const estSpreads =
@@ -36,6 +46,23 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
           Math.ceil(selectedCount / (density === 'minimal' ? 1.6 : density === 'balanced' ? 2.6 : 4.2))
         ) + (includeCover ? 1 : 0);
 
+  const handleSelectConcept = (next: AlbumConceptStyle) => {
+    setConcept(next);
+    if (next === 'korean') {
+      setBackgroundTextureId('korean-silk');
+      setDensity('minimal');
+    } else if (next === 'fashion') {
+      setBackgroundTextureId('travertine-light');
+      setDensity('balanced');
+    } else if (next === 'documentary') {
+      setBackgroundTextureId('none');
+      setDensity('dense');
+    } else {
+      setBackgroundTextureId('cotton-paper');
+      setDensity('balanced');
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-6"
@@ -43,15 +70,15 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[560px] bg-[#181A20] border border-[#2C313D] rounded-xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-[620px] bg-[#181A20] border border-[#2C313D] rounded-xl shadow-2xl overflow-hidden flex flex-col"
       >
         <div className="px-6 py-4 border-b border-[#262A33] flex items-center justify-between">
           <div>
             <h2 className="text-[16px] font-semibold text-[#F4F5F7]">
-              Tự động tạo Album thông minh
+              Auto Design AI — Tự động dàn trang theo Concept
             </h2>
             <p className="text-[12.5px] text-[#8B92A2] mt-0.5">
-              Hệ thống tự nhận diện tỷ lệ ảnh ngang, dọc, vuông để chọn bố cục tối ưu nhất.
+              Phân tích tự động tỷ lệ ảnh ngang/dọc, phân bổ bìa Cover, tờ ruột và bộ Typo đồng bộ.
             </p>
           </div>
           <button
@@ -63,8 +90,39 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 space-y-5 overflow-y-auto max-h-[72vh]">
-          {/* Source Photo Selection */}
+        <div className="p-6 space-y-5 overflow-y-auto max-h-[74vh]">
+          {/* Concept Selection (Tizino Wedding Concepts) */}
+          <div className="space-y-2">
+            <label className="text-[12px] font-semibold text-[#C5CAD6] block">
+              Chọn Concept Album cưới
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {(
+                [
+                  { id: 'korean', title: 'Hàn Quốc', desc: 'Vòm Arch, tone kem sáng' },
+                  { id: 'fashion', title: 'Fashion Tạp chí', desc: 'Tràn lề, bố cục lệch' },
+                  { id: 'documentary', title: 'Phóng sự cưới', desc: 'Đa khung kể chuyện' },
+                  { id: 'classic', title: 'Cổ điển Studio', desc: 'Cân đối, giấy Cotton' },
+                ] as const
+              ).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => handleSelectConcept(c.id)}
+                  className={`p-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
+                    concept === c.id
+                      ? 'bg-[#1D2536] border-[#2563EB]'
+                      : 'bg-[#13151A] border-[#262A33] hover:border-[#3D4454]'
+                  }`}
+                >
+                  <div className="text-[12.5px] font-semibold text-[#F4F5F7]">{c.title}</div>
+                  <div className="text-[10.5px] text-[#8B92A2] mt-0.5 leading-snug">{c.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Photo Source */}
           <div className="space-y-2">
             <label className="text-[12px] font-semibold text-[#C5CAD6] block">
               Nguồn ảnh dàn trang
@@ -79,11 +137,11 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
                     : 'bg-[#13151A] border-[#262A33] hover:border-[#3D4454]'
                 }`}
               >
-                <div className="text-[13px] font-semibold text-[#F4F5F7]">
+                <div className="text-[12.5px] font-semibold text-[#F4F5F7]">
                   Tất cả ảnh trong thư viện
                 </div>
-                <div className="text-[11.5px] text-[#8B92A2] font-mono tabular-nums mt-0.5">
-                  {totalPhotoCount} ảnh · Tạo lại toàn bộ album
+                <div className="text-[11px] text-[#8B92A2] font-mono tabular-nums mt-0.5">
+                  {totalPhotoCount} ảnh · Dàn mới toàn bộ album
                 </div>
               </button>
               <button
@@ -96,63 +154,50 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
                     : 'bg-[#13151A] border-[#262A33] hover:border-[#3D4454]'
                 }`}
               >
-                <div className="text-[13px] font-semibold text-[#F4F5F7]">
+                <div className="text-[12.5px] font-semibold text-[#F4F5F7]">
                   Chỉ ảnh chưa sử dụng
                 </div>
-                <div className="text-[11.5px] text-[#8B92A2] font-mono tabular-nums mt-0.5">
-                  {unusedPhotoCount} ảnh · Thêm tiếp vào cuối album
+                <div className="text-[11px] text-[#8B92A2] font-mono tabular-nums mt-0.5">
+                  {unusedPhotoCount} ảnh · Nối tiếp vào cuối album
                 </div>
               </button>
             </div>
           </div>
 
-          {/* Layout Style / Density */}
+          {/* Density */}
           <div className="space-y-2">
             <label className="text-[12px] font-semibold text-[#C5CAD6] block">
-              Phong cách &amp; Mật độ bố cục
+              Mật độ ảnh mỗi tờ đôi
             </label>
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  {
-                    id: 'minimal',
-                    title: 'Tối giản Fine-Art',
-                    desc: '1–2 ảnh / trang đôi, rộng thoáng',
-                  },
-                  {
-                    id: 'balanced',
-                    title: 'Tạp chí Cân bằng',
-                    desc: '2–4 ảnh / trang đôi, đa dạng nhịp',
-                  },
-                  {
-                    id: 'dense',
-                    title: 'Đa khung Kỷ niệm',
-                    desc: '3–6 ảnh / trang đôi, tối ưu số trang',
-                  },
+                  { id: 'minimal', title: 'Tối giản (1–2 ảnh)' },
+                  { id: 'balanced', title: 'Cân bằng (2–4 ảnh)' },
+                  { id: 'dense', title: 'Đa khung (3–6 ảnh)' },
                 ] as const
               ).map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setDensity(item.id)}
-                  className={`p-3 rounded-lg border text-left cursor-pointer transition-colors ${
+                  className={`py-2 px-3 rounded-md border text-[12px] font-medium cursor-pointer transition-colors ${
                     density === item.id
-                      ? 'bg-[#1D2536] border-[#2563EB]'
-                      : 'bg-[#13151A] border-[#262A33] hover:border-[#3D4454]'
+                      ? 'bg-[#1D2536] border-[#2563EB] text-white'
+                      : 'bg-[#13151A] border-[#262A33] text-[#A3A9B6] hover:text-white'
                   }`}
                 >
-                  <div className="text-[12.5px] font-semibold text-[#F4F5F7]">{item.title}</div>
-                  <div className="text-[11px] text-[#8B92A2] mt-1 leading-snug">{item.desc}</div>
+                  {item.title}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Optional Cover Generation */}
+          {/* Cover & Typography Options */}
           <div className="p-3.5 rounded-lg bg-[#13151A] border border-[#262A33] space-y-3">
             <label className="flex items-center justify-between cursor-pointer">
               <span className="text-[12.5px] font-semibold text-[#F4F5F7]">
-                Tự động thiết kế trang Bìa mở đầu
+                Tự động thiết kế trang Bìa (Cover) + Typo nghệ thuật
               </span>
               <input
                 type="checkbox"
@@ -174,7 +219,7 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-[#8B92A2] block mb-1">Phụ đề / Ngày</label>
+                  <label className="text-[11px] text-[#8B92A2] block mb-1">Tên cặp đôi / Ngày</label>
                   <input
                     type="text"
                     value={coverSubtitle}
@@ -184,33 +229,42 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
                 </div>
               </div>
             )}
+
+            <label className="flex items-center justify-between cursor-pointer pt-2 border-t border-[#222630]">
+              <span className="text-[12px] text-[#C5CAD6]">
+                Tự động chèn Typo điểm nhấn vào các trang ảnh đơn lớn
+              </span>
+              <input
+                type="checkbox"
+                checked={includeAccentTypos}
+                onChange={(e) => setIncludeAccentTypos(e.target.checked)}
+                className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+              />
+            </label>
           </div>
 
-          {/* Paper Tone & Spacing */}
-          <div className="grid grid-cols-2 gap-4">
+          {/* Paper Texture & Margins */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <span className="text-[12px] font-medium text-[#C5CAD6] block">Màu nền giấy</span>
-              <div className="flex items-center gap-2 pt-1">
-                {PAPER_COLOR_SWATCHES.map((sw) => (
-                  <button
-                    key={sw.id}
-                    type="button"
-                    title={sw.name}
-                    onClick={() => setBackgroundColor(sw.hex)}
-                    style={{ backgroundColor: sw.hex }}
-                    className={`w-7 h-7 rounded border cursor-pointer ${
-                      backgroundColor === sw.hex
-                        ? 'ring-2 ring-[#2563EB] border-white'
-                        : 'border-[#3A404E]'
-                    }`}
-                  />
+              <label className="text-[12px] font-medium text-[#C5CAD6] block">
+                Chất liệu nền giấy
+              </label>
+              <select
+                value={backgroundTextureId}
+                onChange={(e) => setBackgroundTextureId(e.target.value as PaperTextureId)}
+                className="w-full px-2.5 py-2 text-[12.5px] bg-[#111215] border border-[#2E3340] rounded-md text-white outline-none cursor-pointer"
+              >
+                {PAPER_TEXTURE_PRESETS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11.5px] text-[#9BA1AE] block mb-1">Lề (mm)</label>
+                <label className="text-[11.5px] text-[#9BA1AE] block mb-1">Lề ngoài (mm)</label>
                 <input
                   type="number"
                   min={0}
@@ -235,10 +289,9 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
           </div>
         </div>
 
-        {/* Footer */}
         <div className="px-6 py-3.5 border-t border-[#262A33] bg-[#14161B] flex items-center justify-between gap-4">
           <div className="text-[12px] text-[#8B92A2] font-mono tabular-nums">
-            Dự kiến: ~{estSpreads} trang đôi từ {selectedCount} ảnh
+            Dự kiến: ~{estSpreads} tờ đôi từ {selectedCount} ảnh
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -254,11 +307,14 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
               onClick={() => {
                 onGenerate({
                   source,
+                  concept,
                   density,
                   includeCover,
+                  includeAccentTypos,
                   coverTitle,
                   coverSubtitle,
-                  backgroundColor,
+                  backgroundColor: selectedTexture.baseHex,
+                  backgroundTextureId,
                   marginMm,
                   gapMm,
                 });
@@ -267,7 +323,7 @@ export const AutoBuildModal: React.FC<AutoBuildModalProps> = ({
               className="inline-flex items-center gap-2 px-5 py-2 text-[13px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 rounded-md transition-colors cursor-pointer"
             >
               <Wand2 className="w-3.5 h-3.5" />
-              <span>Tạo Album ngay</span>
+              <span>Dàn Album tự động</span>
             </button>
           </div>
         </div>

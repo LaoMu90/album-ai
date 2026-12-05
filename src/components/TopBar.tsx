@@ -6,6 +6,7 @@ interface TopBarProps {
   onOpenAutoBuild: () => void;
   onOpenFlipbook: () => void;
   onSaveProjectFile: () => void;
+  onOpenWindowsModal: () => void;
   onOpenExportModal: () => void;
 }
 
@@ -14,6 +15,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenAutoBuild,
   onOpenFlipbook,
   onSaveProjectFile,
+  onOpenWindowsModal,
   onOpenExportModal,
 }) => {
   return (
@@ -23,7 +25,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         Lumina Album
       </span>
 
-      {/* Zone 2: Clean single-line studio navigation links */}
+      {/* Zone 2: 5 concise single-line navigation links */}
       <nav className="flex items-center gap-6 text-[13px] font-medium text-[#A3A9B6]">
         <button
           type="button"
@@ -37,7 +39,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onOpenAutoBuild}
           className="hover:text-[#F4F5F7] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1"
         >
-          Tự động tạo
+          Auto Design
         </button>
         <button
           type="button"
@@ -52,6 +54,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="hover:text-[#F4F5F7] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1"
         >
           Lưu dự án
+        </button>
+        <button
+          type="button"
+          onClick={onOpenWindowsModal}
+          className="hover:text-[#F4F5F7] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1"
+        >
+          Cài Windows
         </button>
       </nav>
 

@@ -10,9 +10,20 @@ import {
 
 export const ALBUM_SIZE_PRESETS: AlbumSizeSpec[] = [
   {
+    id: 'landscape-25x35',
+    name: '25 × 35 cm — Chuẩn Studio Cưới VN',
+    description: 'Khổ album cưới được các studio Việt Nam dùng nhiều nhất (Spread 70 × 25 cm)',
+    pageWidthMm: 350,
+    pageHeightMm: 250,
+    dpi: 300,
+    bleedMm: 3,
+    binding: 'layflat',
+    unit: 'cm',
+  },
+  {
     id: 'square-30',
     name: '30 × 30 cm — Vuông Cao Cấp',
-    description: 'Khổ vuông phổ biến nhất cho album cưới mở phẳng (Spread 60 × 30 cm)',
+    description: 'Khổ vuông mở phẳng sang trọng cho album cưới & phóng sự (Spread 60 × 30 cm)',
     pageWidthMm: 300,
     pageHeightMm: 300,
     dpi: 300,
@@ -22,8 +33,8 @@ export const ALBUM_SIZE_PRESETS: AlbumSizeSpec[] = [
   },
   {
     id: 'landscape-30x45',
-    name: '30 × 45 cm — Ngang Studio Cưới',
-    description: 'Khổ ngang lớn chuẩn phòng Lab Việt Nam (Spread 90 × 30 cm)',
+    name: '30 × 45 cm — Ngang Cỡ Lớn Lab',
+    description: 'Khổ ngang đại chuẩn phòng Lab rọi ảnh (Spread 90 × 30 cm)',
     pageWidthMm: 450,
     pageHeightMm: 300,
     dpi: 300,
@@ -34,7 +45,7 @@ export const ALBUM_SIZE_PRESETS: AlbumSizeSpec[] = [
   {
     id: 'landscape-25x38',
     name: '25 × 38 cm — Ngang Photobook',
-    description: 'Gọn nhẹ, sang trọng cho kỷ yếu, gia đình và du lịch (Spread 76 × 25 cm)',
+    description: 'Gọn nhẹ, tinh tế cho kỷ yếu, gia đình và du lịch (Spread 76 × 25 cm)',
     pageWidthMm: 380,
     pageHeightMm: 250,
     dpi: 300,
@@ -44,8 +55,8 @@ export const ALBUM_SIZE_PRESETS: AlbumSizeSpec[] = [
   },
   {
     id: 'portrait-20x30',
-    name: '20 × 30 cm — Đứng Tạp Chí',
-    description: 'Bố cục editorial thời trang và chân dung nghệ thuật (Spread 40 × 30 cm)',
+    name: '20 × 30 cm — Đứng Tạp Chí Fashion',
+    description: 'Bố cục editorial thời trang và chân dung Hàn Quốc (Spread 40 × 30 cm)',
     pageWidthMm: 200,
     pageHeightMm: 300,
     dpi: 300,
@@ -56,7 +67,7 @@ export const ALBUM_SIZE_PRESETS: AlbumSizeSpec[] = [
   {
     id: 'square-25',
     name: '25 × 25 cm — Vuông Tiêu Chuẩn',
-    description: 'Tỷ lệ cân đối cho album gia đình và bé yêu (Spread 50 × 25 cm)',
+    description: 'Tỷ lệ cân đối cho album gia đình và phóng sự nhẹ (Spread 50 × 25 cm)',
     pageWidthMm: 250,
     pageHeightMm: 250,
     dpi: 300,
@@ -87,11 +98,32 @@ export const PAPER_COLOR_SWATCHES = [
 ];
 
 export const PHOTO_FILTERS: { id: PhotoFilter; label: string; cssFilter: string }[] = [
-  { id: 'none', label: 'Nguyên bản', cssFilter: 'none' },
-  { id: 'warm-film', label: 'Film Portra ấm', cssFilter: 'sepia(0.14) saturate(1.08) contrast(1.03) brightness(1.02)' },
-  { id: 'bw-silver', label: 'Đen trắng Bạc', cssFilter: 'grayscale(1) contrast(1.14) brightness(1.02)' },
-  { id: 'editorial-fade', label: 'Tạp chí dịu nhẹ', cssFilter: 'contrast(0.92) brightness(1.05) saturate(0.88)' },
-  { id: 'crisp-contrast', label: 'Sắc nét Studio', cssFilter: 'contrast(1.12) saturate(1.1)' },
+  { id: 'none', label: 'Nguyên bản (Gốc)', cssFilter: 'none' },
+  {
+    id: 'korean-clean',
+    label: 'Hàn Quốc trong trẻo',
+    cssFilter: 'brightness(1.06) contrast(0.95) saturate(0.94)',
+  },
+  {
+    id: 'warm-film',
+    label: 'Film Portra ấm',
+    cssFilter: 'sepia(0.14) saturate(1.08) contrast(1.03) brightness(1.02)',
+  },
+  {
+    id: 'bw-silver',
+    label: 'Đen trắng Phóng sự',
+    cssFilter: 'grayscale(1) contrast(1.16) brightness(1.02)',
+  },
+  {
+    id: 'editorial-fade',
+    label: 'Tạp chí Fashion dịu',
+    cssFilter: 'contrast(0.92) brightness(1.05) saturate(0.86)',
+  },
+  {
+    id: 'crisp-contrast',
+    label: 'Sắc nét Studio',
+    cssFilter: 'contrast(1.12) saturate(1.1)',
+  },
 ];
 
 export function getCssFilter(filter: PhotoFilter): string {
@@ -99,7 +131,35 @@ export function getCssFilter(filter: PhotoFilter): string {
 }
 
 export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
-  // ===== COVER LAYOUTS =====
+  // ===== BÌA COVER =====
+  {
+    id: 'cover-split-right',
+    name: 'Bìa chia đôi Hàn Quốc',
+    category: 'cover',
+    isCover: true,
+    slotCount: 1,
+    slots: [
+      { id: 's1', x: 0.5, y: 0, w: 0.5, h: 1, fullBleed: true, preferredOrientation: 'portrait' },
+    ],
+  },
+  {
+    id: 'cover-arch-korean',
+    name: 'Bìa vòm Arch Seoul',
+    category: 'cover',
+    isCover: true,
+    slotCount: 1,
+    slots: [
+      {
+        id: 's1',
+        x: 0.56,
+        y: 0.1,
+        w: 0.36,
+        h: 0.8,
+        preferredOrientation: 'portrait',
+        defaultMask: 'arch',
+      },
+    ],
+  },
   {
     id: 'cover-full-bleed',
     name: 'Bìa tràn lề toàn trang',
@@ -120,22 +180,12 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
       { id: 's1', x: 0.56, y: 0.12, w: 0.36, h: 0.76, preferredOrientation: 'portrait' },
     ],
   },
-  {
-    id: 'cover-split-right',
-    name: 'Bìa chia đôi hiện đại',
-    category: 'cover',
-    isCover: true,
-    slotCount: 1,
-    slots: [
-      { id: 's1', x: 0.5, y: 0, w: 0.5, h: 1, fullBleed: true, preferredOrientation: 'any' },
-    ],
-  },
 
   // ===== 1 PHOTO SPREADS =====
   {
     id: 'spread-1-panoramic',
     name: '1 Ảnh Tràn lề Toàn trang đôi',
-    category: 'panoramic',
+    category: 'fashion',
     slotCount: 1,
     slots: [
       { id: 's1', x: 0, y: 0, w: 1, h: 1, fullBleed: true, preferredOrientation: 'landscape' },
@@ -144,7 +194,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-1-gallery-center',
     name: '1 Ảnh Khung trắng Triển lãm',
-    category: 'minimal',
+    category: 'korean',
     slotCount: 1,
     slots: [
       { id: 's1', x: 0.08, y: 0.08, w: 0.84, h: 0.84, preferredOrientation: 'landscape' },
@@ -153,10 +203,10 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-1-right-hero',
     name: '1 Ảnh Lệch phải Editorial',
-    category: 'minimal',
+    category: 'korean',
     slotCount: 1,
     slots: [
-      { id: 's1', x: 0.42, y: 0.08, w: 0.52, h: 0.84, preferredOrientation: 'portrait' },
+      { id: 's1', x: 0.44, y: 0.08, w: 0.5, h: 0.84, preferredOrientation: 'portrait' },
     ],
   },
 
@@ -164,7 +214,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-2-symmetric',
     name: '2 Ảnh Đối xứng Hai trang',
-    category: 'minimal',
+    category: 'classic',
     slotCount: 2,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.5, h: 1, preferredOrientation: 'portrait' },
@@ -172,9 +222,19 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     ],
   },
   {
+    id: 'spread-2-korean-arch',
+    name: '2 Ảnh Vòm Arch Hàn Quốc',
+    category: 'korean',
+    slotCount: 2,
+    slots: [
+      { id: 's1', x: 0.04, y: 0.06, w: 0.42, h: 0.88, preferredOrientation: 'portrait', defaultMask: 'arch' },
+      { id: 's2', x: 0.54, y: 0.06, w: 0.42, h: 0.88, preferredOrientation: 'portrait', defaultMask: 'rect' },
+    ],
+  },
+  {
     id: 'spread-2-full-bleed-split',
     name: '2 Ảnh Tràn lề Chẻ gáy',
-    category: 'panoramic',
+    category: 'fashion',
     slotCount: 2,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.5, h: 1, fullBleed: true, preferredOrientation: 'portrait' },
@@ -184,7 +244,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-2-asymmetric-feature',
     name: '2 Ảnh Bất đối xứng Tạp chí',
-    category: 'editorial',
+    category: 'fashion',
     slotCount: 2,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.62, h: 1, preferredOrientation: 'landscape' },
@@ -194,7 +254,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-2-left-full-right-frame',
     name: '2 Ảnh Tràn trái & Khung phải',
-    category: 'editorial',
+    category: 'korean',
     slotCount: 2,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.5, h: 1, fullBleed: true, preferredOrientation: 'portrait' },
@@ -206,7 +266,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-3-hero-left',
     name: '3 Ảnh Chính trái & 2 Phụ phải',
-    category: 'editorial',
+    category: 'classic',
     slotCount: 3,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.56, h: 1, preferredOrientation: 'landscape' },
@@ -217,7 +277,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-3-hero-right',
     name: '3 Ảnh 2 Phụ trái & Chính phải',
-    category: 'editorial',
+    category: 'fashion',
     slotCount: 3,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.44, h: 0.5, preferredOrientation: 'landscape' },
@@ -227,19 +287,19 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   },
   {
     id: 'spread-3-triptych',
-    name: '3 Ảnh Bộ ba Triptych Cân bằng',
-    category: 'minimal',
+    name: '3 Ảnh Bộ ba Triptych Hàn Quốc',
+    category: 'korean',
     slotCount: 3,
     slots: [
-      { id: 's1', x: 0, y: 0, w: 0.3333, h: 1, preferredOrientation: 'portrait' },
-      { id: 's2', x: 0.3333, y: 0, w: 0.3334, h: 1, preferredOrientation: 'portrait' },
-      { id: 's3', x: 0.6667, y: 0, w: 0.3333, h: 1, preferredOrientation: 'portrait' },
+      { id: 's1', x: 0, y: 0.04, w: 0.3333, h: 0.92, preferredOrientation: 'portrait' },
+      { id: 's2', x: 0.3333, y: 0.04, w: 0.3334, h: 0.92, preferredOrientation: 'portrait' },
+      { id: 's3', x: 0.6667, y: 0.04, w: 0.3333, h: 0.92, preferredOrientation: 'portrait' },
     ],
   },
   {
     id: 'spread-3-bleed-and-duo',
     name: '3 Ảnh Tràn trái & Hai khung ngang',
-    category: 'editorial',
+    category: 'fashion',
     slotCount: 3,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.5, h: 1, fullBleed: true, preferredOrientation: 'portrait' },
@@ -251,8 +311,8 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   // ===== 4 PHOTO SPREADS =====
   {
     id: 'spread-4-classic-grid',
-    name: '4 Ảnh Lưới 2×2 Cân đối',
-    category: 'collage',
+    name: '4 Ảnh Lưới 2×2 Phóng sự',
+    category: 'documentary',
     slotCount: 4,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.5, h: 0.5, preferredOrientation: 'landscape' },
@@ -264,7 +324,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-4-editorial-mix',
     name: '4 Ảnh Tạp chí Đa tỷ lệ',
-    category: 'editorial',
+    category: 'fashion',
     slotCount: 4,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.46, h: 1, preferredOrientation: 'portrait' },
@@ -276,7 +336,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-4-filmstrip-quartet',
     name: '4 Ảnh Dải điện ảnh Bốn cột',
-    category: 'collage',
+    category: 'documentary',
     slotCount: 4,
     slots: [
       { id: 's1', x: 0, y: 0.08, w: 0.25, h: 0.84, preferredOrientation: 'portrait' },
@@ -289,8 +349,8 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   // ===== 5 & 6 PHOTO SPREADS =====
   {
     id: 'spread-5-story-mosaic',
-    name: '5 Ảnh Kể chuyện Mosaic',
-    category: 'collage',
+    name: '5 Ảnh Kể chuyện Phóng sự',
+    category: 'documentary',
     slotCount: 5,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.45, h: 1, preferredOrientation: 'portrait' },
@@ -302,8 +362,8 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   },
   {
     id: 'spread-6-gallery-grid',
-    name: '6 Ảnh Lưới 3×2 Bộ sưu tập',
-    category: 'collage',
+    name: '6 Ảnh Lưới 3×2 Phóng sự cưới',
+    category: 'documentary',
     slotCount: 6,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.3333, h: 0.5, preferredOrientation: 'landscape' },
@@ -317,7 +377,7 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   {
     id: 'spread-6-feature-strip',
     name: '6 Ảnh Điểm nhấn & Dải chi tiết',
-    category: 'collage',
+    category: 'classic',
     slotCount: 6,
     slots: [
       { id: 's1', x: 0, y: 0, w: 0.5, h: 0.62, preferredOrientation: 'landscape' },
@@ -330,11 +390,22 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
   },
 ];
 
-export function getTemplateById(id: string): LayoutTemplate {
-  return LAYOUT_TEMPLATES.find((t) => t.id === id) ?? LAYOUT_TEMPLATES[0];
+export function getTemplateById(
+  id: string,
+  customTemplates: LayoutTemplate[] = []
+): LayoutTemplate {
+  return (
+    customTemplates.find((t) => t.id === id) ??
+    LAYOUT_TEMPLATES.find((t) => t.id === id) ??
+    LAYOUT_TEMPLATES[0]
+  );
 }
 
-export function createEmptySlot(slotId: string, photoId: string | null = null): SlotInstance {
+export function createEmptySlot(
+  slotId: string,
+  photoId: string | null = null,
+  maskShape?: SlotInstance['maskShape']
+): SlotInstance {
   return {
     slotId,
     photoId,
@@ -344,6 +415,7 @@ export function createEmptySlot(slotId: string, photoId: string | null = null): 
     rotation: 0,
     filter: 'none',
     fitMode: 'cover',
+    maskShape: maskShape ?? 'rect',
   };
 }
 
@@ -416,42 +488,48 @@ export function createInitialProject(): AlbumProject {
       id: 'spread-cover',
       title: 'Bìa Album',
       isCover: true,
-      templateId: 'cover-split-right',
-      backgroundColor: '#F6F3EC',
+      templateId: 'cover-arch-korean',
+      backgroundColor: '#F3EFE7',
+      backgroundTextureId: 'korean-silk',
       marginMm: 12,
       gapMm: 4,
       cornerRadiusMm: 0,
       borderWidthMm: 0,
       borderColor: '#D4CFC5',
       slots: {
-        s1: createEmptySlot('s1', 'sample-bride'),
+        s1: createEmptySlot('s1', 'sample-bride', 'arch'),
       },
       textLayers: [
         {
           id: 'txt-cover-title',
-          text: 'MINH ANH & QUỐC BẢO',
-          x: 25,
-          y: 45,
-          fontFamily: 'serif',
-          fontSizePct: 5.4,
-          color: '#1C1D21',
+          text: 'Trăm Năm Hạnh Phúc',
+          subText: 'MINH ANH & QUỐC BẢO  ·  12 . 10 . 2026',
+          x: 28,
+          y: 50,
+          fontFamily: 'script',
+          subFontFamily: 'sans',
+          fontSizePct: 6.4,
+          color: '#2B2825',
           align: 'center',
-          letterSpacing: 16,
+          letterSpacing: 3,
           weight: 400,
           italic: false,
+          opacity: 1,
+          rotation: 0,
+          dividerStyle: 'line',
         },
+      ],
+      decorLayers: [
         {
-          id: 'txt-cover-sub',
-          text: 'ĐÀ LẠT  ·  12 . 10 . 2026',
-          x: 25,
-          y: 55,
-          fontFamily: 'sans',
-          fontSizePct: 2.1,
-          color: '#6B6760',
-          align: 'center',
-          letterSpacing: 24,
-          weight: 400,
-          italic: false,
+          id: 'dec-cover-1',
+          type: 'botanical-sprig',
+          x: 28,
+          y: 28,
+          widthPct: 12,
+          heightPct: 10,
+          color: '#9B9483',
+          opacity: 0.75,
+          rotation: 0,
         },
       ],
     },
@@ -460,6 +538,7 @@ export function createInitialProject(): AlbumProject {
       title: 'Trang 01–02',
       templateId: 'spread-1-panoramic',
       backgroundColor: '#FFFFFF',
+      backgroundTextureId: 'none',
       marginMm: 10,
       gapMm: 4,
       cornerRadiusMm: 0,
@@ -468,29 +547,52 @@ export function createInitialProject(): AlbumProject {
       slots: {
         s1: createEmptySlot('s1', 'sample-sunset'),
       },
-      textLayers: [],
+      textLayers: [
+        {
+          id: 'txt-sp1',
+          text: 'THE WEDDING STORY',
+          subText: 'FOREVER BEGINS TODAY',
+          x: 22,
+          y: 84,
+          fontFamily: 'serif',
+          subFontFamily: 'sans',
+          fontSizePct: 4.2,
+          color: '#FFFFFF',
+          align: 'center',
+          letterSpacing: 18,
+          weight: 400,
+          italic: false,
+          opacity: 0.92,
+          rotation: 0,
+          dividerStyle: 'line',
+        },
+      ],
+      decorLayers: [],
     },
     {
       id: 'spread-2',
       title: 'Trang 03–04',
-      templateId: 'spread-2-symmetric',
-      backgroundColor: '#FFFFFF',
+      templateId: 'spread-2-korean-arch',
+      backgroundColor: '#F7F4EE',
+      backgroundTextureId: 'cotton-paper',
       marginMm: 14,
       gapMm: 6,
       cornerRadiusMm: 0,
       borderWidthMm: 0,
       borderColor: '#E5E2DC',
       slots: {
-        s1: createEmptySlot('s1', 'sample-bride'),
-        s2: createEmptySlot('s2', 'sample-groom'),
+        s1: createEmptySlot('s1', 'sample-bride', 'arch'),
+        s2: createEmptySlot('s2', 'sample-groom', 'rect'),
       },
       textLayers: [],
+      decorLayers: [],
     },
     {
       id: 'spread-3',
       title: 'Trang 05–06',
       templateId: 'spread-3-hero-left',
       backgroundColor: '#F6F3EC',
+      backgroundTextureId: 'cotton-paper',
       marginMm: 12,
       gapMm: 5,
       cornerRadiusMm: 0,
@@ -502,6 +604,7 @@ export function createInitialProject(): AlbumProject {
         s3: createEmptySlot('s3', 'sample-dance'),
       },
       textLayers: [],
+      decorLayers: [],
     },
   ];
 
@@ -509,7 +612,8 @@ export function createInitialProject(): AlbumProject {
     id: 'project-default',
     name: 'Album Cưới Đà Lạt 2026',
     updatedAt: new Date().toISOString(),
-    sizeSpec: { ...ALBUM_SIZE_PRESETS[0] },
+    sizeSpec: { ...ALBUM_SIZE_PRESETS[0] }, // 25 x 35 cm Vietnamese studio standard
     spreads,
+    customTemplates: [],
   };
 }

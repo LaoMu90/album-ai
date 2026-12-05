@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
-import { AlbumPhoto, AlbumSizeSpec, AlbumSpread } from '../types/album';
+import { AlbumPhoto, AlbumSizeSpec, AlbumSpread, LayoutTemplate } from '../types/album';
 import { getCssFilter, getTemplateById } from '../data/presets';
+import { getTexturePreset } from '../data/creativeAssets';
 import { computeSlotRect, formatLength, getSpreadMetrics } from '../utils/printMetrics';
+import { DecorSvg } from './DecorSvg';
 
 interface FlipbookPreviewModalProps {
   projectName: string;
@@ -10,6 +12,7 @@ interface FlipbookPreviewModalProps {
   initialIndex: number;
   photos: AlbumPhoto[];
   sizeSpec: AlbumSizeSpec;
+  customTemplates: LayoutTemplate[];
   onClose: () => void;
 }
 
@@ -19,6 +22,7 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
   initialIndex,
   photos,
   sizeSpec,
+  customTemplates,
   onClose,
 }) => {
   const [index, setIndex] = useState(Math.max(0, Math.min(initialIndex, spreads.length - 1)));
@@ -37,12 +41,12 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
   if (!spread) return null;
 
   const metrics = getSpreadMetrics(sizeSpec);
-  const template = getTemplateById(spread.templateId);
+  const template = getTemplateById(spread.templateId, customTemplates);
+  const texturePreset = getTexturePreset(spread.backgroundTextureId);
   const photoMap = new Map(photos.map((p) => [p.id, p]));
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0A0B0D]/95 flex flex-col select-none">
-      {/* Minimal Header */}
       <div className="h-14 px-6 flex items-center justify-between border-b border-white/10">
         <div className="flex items-center gap-3 text-[13px]">
           <span className="font-semibold text-white">{projectName}</span>
@@ -67,7 +71,6 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
         </button>
       </div>
 
-      {/* Main Spread Book View */}
       <div className="flex-1 flex items-center justify-center px-16 py-8 relative overflow-hidden">
         <button
           type="button"
@@ -82,7 +85,11 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
         <div
           style={{
             aspectRatio: `${metrics.aspectRatio}`,
-            backgroundColor: spread.backgroundColor,
+            background: spread.backgroundImageSrc
+              ? `url(${spread.backgroundImageSrc}) center / cover no-repeat`
+              : spread.backgroundTextureId && spread.backgroundTextureId !== 'none'
+                ? texturePreset.cssBackground
+                : spread.backgroundColor,
           }}
           className="relative max-w-[82vw] max-h-[72vh] w-full shadow-[0_32px_90px_rgba(0,0,0,0.85)] ring-1 ring-white/15 overflow-hidden"
         >
@@ -90,6 +97,7 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
             const slotInst = spread.slots[slotDef.id];
             const photo = slotInst?.photoId ? photoMap.get(slotInst.photoId) : undefined;
             const rect = computeSlotRect(slotDef, spread, sizeSpec);
+            const mask = slotInst?.maskShape ?? slotDef.defaultMask ?? 'rect';
 
             return (
               <div
@@ -99,9 +107,16 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
                   top: `${rect.top * 100}%`,
                   width: `${rect.width * 100}%`,
                   height: `${rect.height * 100}%`,
-                  borderRadius: slotDef.fullBleed
-                    ? '0px'
-                    : `${(spread.cornerRadiusMm / metrics.spreadHeightMm) * 100}%`,
+                  borderRadius:
+                    mask === 'oval'
+                      ? '50%'
+                      : mask === 'arch'
+                        ? '999px 999px 0 0'
+                        : mask === 'rounded'
+                          ? '14px'
+                          : slotDef.fullBleed
+                            ? '0px'
+                            : `${(spread.cornerRadiusMm / metrics.spreadHeightMm) * 100}%`,
                 }}
                 className="absolute overflow-hidden"
               >
@@ -124,34 +139,86 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
             );
           })}
 
+          {(spread.decorLayers ?? []).map((decor) => (
+            <div
+              key={decor.id}
+              style={{
+                left: `${decor.x}%`,
+                top: `${decor.y}%`,
+                width: `${decor.widthPct}%`,
+                height: `${decor.heightPct}%`,
+                transform: `translate(-50%, -50%) rotate(${decor.rotation}deg)`,
+                opacity: decor.opacity,
+              }}
+              className="absolute pointer-events-none"
+            >
+              <DecorSvg type={decor.type} color={decor.color} className="w-full h-full" />
+            </div>
+          ))}
+
           {spread.textLayers.map((layer) => (
             <div
               key={layer.id}
               style={{
                 left: `${layer.x}%`,
                 top: `${layer.y}%`,
-                transform:
+                transform: `${
                   layer.align === 'center'
                     ? 'translate(-50%, -50%)'
                     : layer.align === 'right'
                       ? 'translate(-100%, -50%)'
-                      : 'translate(0, -50%)',
-                fontFamily:
-                  layer.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)',
-                fontSize: `clamp(12px, ${(layer.fontSizePct * 0.65).toFixed(2)}vh, 52px)`,
+                      : 'translate(0, -50%)'
+                } rotate(${layer.rotation ?? 0}deg)`,
                 color: layer.color,
-                letterSpacing: `${layer.letterSpacing / 100}em`,
-                fontWeight: layer.weight,
-                fontStyle: layer.italic ? 'italic' : 'normal',
+                opacity: layer.opacity ?? 1,
                 textAlign: layer.align,
               }}
               className="absolute whitespace-nowrap"
             >
-              {layer.text}
+              <div
+                style={{
+                  fontFamily:
+                    layer.fontFamily === 'script'
+                      ? 'var(--font-script)'
+                      : layer.fontFamily === 'serif'
+                        ? 'var(--font-serif)'
+                        : 'var(--font-sans)',
+                  fontSize: `clamp(13px, ${(layer.fontSizePct * 0.65).toFixed(2)}vh, 56px)`,
+                  letterSpacing: `${layer.letterSpacing / 100}em`,
+                  fontWeight: layer.weight,
+                  fontStyle: layer.italic ? 'italic' : 'normal',
+                }}
+              >
+                {layer.text}
+              </div>
+              {layer.dividerStyle && layer.dividerStyle !== 'none' && (
+                <div className="my-1.5 flex items-center justify-center gap-2 opacity-75">
+                  <span style={{ backgroundColor: layer.color }} className="h-px w-10 block" />
+                  {layer.dividerStyle === 'diamond' && (
+                    <span
+                      style={{ borderColor: layer.color }}
+                      className="w-1.5 h-1.5 rotate-45 border block"
+                    />
+                  )}
+                  <span style={{ backgroundColor: layer.color }} className="h-px w-10 block" />
+                </div>
+              )}
+              {layer.subText && (
+                <div
+                  style={{
+                    fontFamily:
+                      layer.subFontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)',
+                    fontSize: `clamp(9px, ${(layer.fontSizePct * 0.22).toFixed(2)}vh, 16px)`,
+                    letterSpacing: '0.22em',
+                    opacity: 0.85,
+                  }}
+                >
+                  {layer.subText}
+                </div>
+              )}
             </div>
           ))}
 
-          {/* Realistic Book Spine Shadow */}
           <div
             className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-12 pointer-events-none"
             style={{
@@ -172,7 +239,6 @@ export const FlipbookPreviewModal: React.FC<FlipbookPreviewModalProps> = ({
         </button>
       </div>
 
-      {/* Bottom Page Indicator Strip */}
       <div className="h-14 px-6 flex items-center justify-center gap-2 border-t border-white/10">
         {spreads.map((sp, i) => (
           <button

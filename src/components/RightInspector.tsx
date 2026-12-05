@@ -15,8 +15,11 @@ import {
   AlbumPhoto,
   AlbumSizeSpec,
   AlbumSpread,
+  DecorLayer,
+  LayoutTemplate,
   PhotoFilter,
   SlotInstance,
+  SlotMaskShape,
   TextLayer,
 } from '../types/album';
 import { getTemplateById, PAPER_COLOR_SWATCHES, PHOTO_FILTERS } from '../data/presets';
@@ -26,13 +29,17 @@ interface RightInspectorProps {
   spread: AlbumSpread;
   photos: AlbumPhoto[];
   sizeSpec: AlbumSizeSpec;
+  customTemplates: LayoutTemplate[];
   selectedSlotId: string | null;
   selectedTextId: string | null;
+  selectedDecorId: string | null;
   onUpdateSlot: (slotId: string, patch: Partial<SlotInstance>) => void;
   onClearSlot: (slotId: string) => void;
   onUpdateSpread: (patch: Partial<AlbumSpread>) => void;
   onUpdateTextLayer: (textId: string, patch: Partial<TextLayer>) => void;
   onDeleteTextLayer: (textId: string) => void;
+  onUpdateDecorLayer: (decorId: string, patch: Partial<DecorLayer>) => void;
+  onDeleteDecorLayer: (decorId: string) => void;
   onAddTextLayer: () => void;
   onApplyStyleToAllSpreads: () => void;
 }
@@ -41,17 +48,21 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   spread,
   photos,
   sizeSpec,
+  customTemplates,
   selectedSlotId,
   selectedTextId,
+  selectedDecorId,
   onUpdateSlot,
   onClearSlot,
   onUpdateSpread,
   onUpdateTextLayer,
   onDeleteTextLayer,
+  onUpdateDecorLayer,
+  onDeleteDecorLayer,
   onAddTextLayer,
   onApplyStyleToAllSpreads,
 }) => {
-  const template = getTemplateById(spread.templateId);
+  const template = getTemplateById(spread.templateId, customTemplates);
   const selectedSlotDef = selectedSlotId
     ? template.slots.find((s) => s.id === selectedSlotId)
     : undefined;
@@ -64,6 +75,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
     ? spread.textLayers.find((t) => t.id === selectedTextId)
     : undefined;
 
+  const selectedDecor = selectedDecorId
+    ? (spread.decorLayers ?? []).find((d) => d.id === selectedDecorId)
+    : undefined;
+
   const dpiEval =
     selectedPhoto && selectedSlotDef && selectedSlot
       ? evaluateSlotDpi(selectedPhoto, selectedSlotDef, selectedSlot, spread, sizeSpec)
@@ -71,11 +86,131 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
   return (
     <aside className="w-[276px] shrink-0 bg-[#17191E] border-l border-[#262A33] flex flex-col h-full overflow-y-auto select-none">
-      {/* MODE 1: SELECTED TEXT LAYER */}
-      {selectedText ? (
+      {/* MODE 1: SELECTED DECORATIVE ELEMENT */}
+      {selectedDecor ? (
         <div className="p-4 space-y-5">
           <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
-            <h2 className="text-[13px] font-semibold text-[#F4F5F7]">Chỉnh sửa chữ tiêu đề</h2>
+            <h2 className="text-[13px] font-semibold text-[#F4F5F7]">Chỉnh sửa họa tiết</h2>
+            <button
+              type="button"
+              onClick={() => onDeleteDecorLayer(selectedDecor.id)}
+              className="p-1.5 rounded text-[#FCA5A5] hover:bg-red-600/20 transition-colors cursor-pointer"
+              title="Xóa họa tiết này"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-[11.5px]">
+              <span className="text-[#9BA1AE]">Chiều rộng (%)</span>
+              <span className="font-mono tabular-nums text-[#D8DCE6]">
+                {Math.round(selectedDecor.widthPct)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={4}
+              max={95}
+              step={1}
+              value={selectedDecor.widthPct}
+              onChange={(e) =>
+                onUpdateDecorLayer(selectedDecor.id, { widthPct: Number(e.target.value) })
+              }
+              className="w-full studio-slider"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-[11.5px]">
+              <span className="text-[#9BA1AE]">Chiều cao (%)</span>
+              <span className="font-mono tabular-nums text-[#D8DCE6]">
+                {Math.round(selectedDecor.heightPct)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={2}
+              max={96}
+              step={1}
+              value={selectedDecor.heightPct}
+              onChange={(e) =>
+                onUpdateDecorLayer(selectedDecor.id, { heightPct: Number(e.target.value) })
+              }
+              className="w-full studio-slider"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-[11.5px]">
+              <span className="text-[#9BA1AE]">Độ mờ (Opacity)</span>
+              <span className="font-mono tabular-nums text-[#D8DCE6]">
+                {Math.round(selectedDecor.opacity * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={selectedDecor.opacity}
+              onChange={(e) =>
+                onUpdateDecorLayer(selectedDecor.id, { opacity: parseFloat(e.target.value) })
+              }
+              className="w-full studio-slider"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex justify-between text-[11.5px]">
+              <span className="text-[#9BA1AE]">Góc xoay</span>
+              <span className="font-mono tabular-nums text-[#D8DCE6]">
+                {selectedDecor.rotation}°
+              </span>
+            </div>
+            <input
+              type="range"
+              min={-180}
+              max={180}
+              step={5}
+              value={selectedDecor.rotation}
+              onChange={(e) =>
+                onUpdateDecorLayer(selectedDecor.id, { rotation: Number(e.target.value) })
+              }
+              className="w-full studio-slider"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[11.5px] text-[#9BA1AE] block">Màu họa tiết</span>
+            <div className="flex items-center gap-2">
+              {['#C2A676', '#FFFFFF', '#2B2825', '#8E9B84', '#A89F91'].map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => onUpdateDecorLayer(selectedDecor.id, { color: hex })}
+                  style={{ backgroundColor: hex }}
+                  className={`w-6 h-6 rounded border cursor-pointer ${
+                    selectedDecor.color.toLowerCase() === hex.toLowerCase()
+                      ? 'ring-2 ring-[#2563EB] border-white'
+                      : 'border-[#3A404E]'
+                  }`}
+                />
+              ))}
+              <input
+                type="color"
+                value={selectedDecor.color}
+                onChange={(e) => onUpdateDecorLayer(selectedDecor.id, { color: e.target.value })}
+                className="w-7 h-6 rounded bg-transparent cursor-pointer border-0"
+              />
+            </div>
+          </div>
+        </div>
+      ) : selectedText ? (
+        /* MODE 2: SELECTED TYPOGRAPHY LOCKUP */
+        <div className="p-4 space-y-4">
+          <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
+            <h2 className="text-[13px] font-semibold text-[#F4F5F7]">Chỉnh sửa Typography</h2>
             <button
               type="button"
               onClick={() => onDeleteTextLayer(selectedText.id)}
@@ -87,7 +222,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[11.5px] font-medium text-[#9BA1AE] block">Nội dung chữ</label>
+            <label className="text-[11.5px] font-medium text-[#9BA1AE] block">Dòng chữ chính</label>
             <input
               type="text"
               value={selectedText.text}
@@ -97,34 +232,73 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[11.5px] font-medium text-[#9BA1AE] block">Kiểu chữ</label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => onUpdateTextLayer(selectedText.id, { fontFamily: 'serif' })}
-                className={`py-2 px-2 text-[13px] font-serif rounded border cursor-pointer transition-colors ${
-                  selectedText.fontFamily === 'serif'
-                    ? 'bg-[#202736] border-[#2563EB] text-white'
-                    : 'bg-[#111215] border-[#262A33] text-[#9BA1AE]'
-                }`}
-              >
-                Nghệ thuật Serif
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateTextLayer(selectedText.id, { fontFamily: 'sans' })}
-                className={`py-2 px-2 text-[12px] font-sans rounded border cursor-pointer transition-colors ${
-                  selectedText.fontFamily === 'sans'
-                    ? 'bg-[#202736] border-[#2563EB] text-white'
-                    : 'bg-[#111215] border-[#262A33] text-[#9BA1AE]'
-                }`}
-              >
-                Hiện đại Sans
-              </button>
+            <label className="text-[11.5px] font-medium text-[#9BA1AE] block">
+              Dòng phụ / Ngày kỷ niệm
+            </label>
+            <input
+              type="text"
+              value={selectedText.subText ?? ''}
+              placeholder="Ví dụ: 12 . 10 . 2026"
+              onChange={(e) => onUpdateTextLayer(selectedText.id, { subText: e.target.value })}
+              className="w-full px-2.5 py-1.5 text-[12px] bg-[#111215] border border-[#2D323E] focus:border-[#2563EB] rounded-md text-[#F4F5F7] outline-none"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[11.5px] font-medium text-[#9BA1AE] block">Phong cách Font</label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'script', label: 'Thư pháp' },
+                  { id: 'serif', label: 'Serif' },
+                  { id: 'sans', label: 'Hiện đại' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => onUpdateTextLayer(selectedText.id, { fontFamily: f.id })}
+                  className={`py-1.5 px-1.5 text-[11.5px] rounded border cursor-pointer transition-colors ${
+                    selectedText.fontFamily === f.id
+                      ? 'bg-[#202736] border-[#2563EB] text-white'
+                      : 'bg-[#111215] border-[#262A33] text-[#9BA1AE]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
+            <label className="text-[11.5px] font-medium text-[#9BA1AE] block">
+              Đường trang trí phân cách
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'none', label: 'Không' },
+                  { id: 'line', label: 'Gạch mảnh' },
+                  { id: 'diamond', label: 'Kim cương' },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => onUpdateTextLayer(selectedText.id, { dividerStyle: d.id })}
+                  className={`py-1.5 px-1.5 text-[11px] rounded border cursor-pointer transition-colors ${
+                    (selectedText.dividerStyle ?? 'none') === d.id
+                      ? 'bg-[#202736] border-[#2563EB] text-white'
+                      : 'bg-[#111215] border-[#262A33] text-[#9BA1AE]'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
             <div className="flex justify-between text-[11.5px]">
               <span className="text-[#9BA1AE]">Cỡ chữ</span>
               <span className="font-mono tabular-nums text-[#D8DCE6]">
@@ -133,8 +307,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
             <input
               type="range"
-              min={1.4}
-              max={12}
+              min={1.6}
+              max={13}
               step={0.2}
               value={selectedText.fontSizePct}
               onChange={(e) =>
@@ -144,24 +318,46 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             />
           </div>
 
-          <div className="space-y-2">
-            <div className="flex justify-between text-[11.5px]">
-              <span className="text-[#9BA1AE]">Giãn chữ (Tracking)</span>
-              <span className="font-mono tabular-nums text-[#D8DCE6]">
-                {selectedText.letterSpacing}
-              </span>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-[#9BA1AE]">Giãn chữ</span>
+                <span className="font-mono tabular-nums text-[#D8DCE6]">
+                  {selectedText.letterSpacing}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={40}
+                step={1}
+                value={selectedText.letterSpacing}
+                onChange={(e) =>
+                  onUpdateTextLayer(selectedText.id, { letterSpacing: parseInt(e.target.value, 10) })
+                }
+                className="w-full studio-slider"
+              />
             </div>
-            <input
-              type="range"
-              min={0}
-              max={45}
-              step={1}
-              value={selectedText.letterSpacing}
-              onChange={(e) =>
-                onUpdateTextLayer(selectedText.id, { letterSpacing: parseInt(e.target.value, 10) })
-              }
-              className="w-full studio-slider"
-            />
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[11px]">
+                <span className="text-[#9BA1AE]">Độ mờ</span>
+                <span className="font-mono tabular-nums text-[#D8DCE6]">
+                  {Math.round((selectedText.opacity ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={selectedText.opacity ?? 1}
+                onChange={(e) =>
+                  onUpdateTextLayer(selectedText.id, { opacity: parseFloat(e.target.value) })
+                }
+                className="w-full studio-slider"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -192,7 +388,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-[11.5px] text-[#9BA1AE] block">Định dạng</span>
+              <span className="text-[11.5px] text-[#9BA1AE] block">Kiểu nét</span>
               <div className="flex gap-1">
                 <button
                   type="button"
@@ -201,7 +397,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       weight: selectedText.weight === 600 ? 400 : 600,
                     })
                   }
-                  className={`flex-1 py-1.5 text-[12px] font-semibold rounded border cursor-pointer ${
+                  className={`flex-1 py-1.5 text-[11.5px] font-semibold rounded border cursor-pointer ${
                     selectedText.weight === 600
                       ? 'bg-[#202736] border-[#2563EB] text-white'
                       : 'bg-[#111215] border-[#262A33] text-[#9BA1AE]'
@@ -214,7 +410,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   onClick={() =>
                     onUpdateTextLayer(selectedText.id, { italic: !selectedText.italic })
                   }
-                  className={`flex-1 py-1.5 text-[12px] italic rounded border cursor-pointer ${
+                  className={`flex-1 py-1.5 text-[11.5px] italic rounded border cursor-pointer ${
                     selectedText.italic
                       ? 'bg-[#202736] border-[#2563EB] text-white'
                       : 'bg-[#111215] border-[#262A33] text-[#9BA1AE]'
@@ -227,9 +423,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[11.5px] text-[#9BA1AE] block">Màu chữ</span>
+            <span className="text-[11.5px] text-[#9BA1AE] block">Màu chữ (gồm Nhũ vàng)</span>
             <div className="flex items-center gap-2">
-              {['#1C1D21', '#6B6760', '#FFFFFF', '#E6DFD3', '#B08D57'].map((hex) => (
+              {['#2B2825', '#FFFFFF', '#C2A676', '#6B6760', '#E6DFD3'].map((hex) => (
                 <button
                   key={hex}
                   type="button"
@@ -252,7 +448,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
         </div>
       ) : selectedSlot && selectedPhoto ? (
-        /* MODE 2: SELECTED PHOTO FRAME */
+        /* MODE 3: SELECTED PHOTO FRAME */
         <div className="p-4 space-y-5">
           <div className="flex items-center justify-between border-b border-[#262A33] pb-3">
             <h2 className="text-[13px] font-semibold text-[#F4F5F7]">Thuộc tính khung ảnh</h2>
@@ -265,7 +461,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </button>
           </div>
 
-          {/* Real-time Print DPI Quality Check */}
           {dpiEval && (
             <div className="p-3 rounded-lg bg-[#121419] border border-[#262A33] space-y-2">
               <div className="flex items-center justify-between">
@@ -297,7 +492,38 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           )}
 
-          {/* Scale / Crop Zoom */}
+          {/* Creative Slot Mask Shape (Korean Arch, Oval, Rounded, Rect) */}
+          <div className="space-y-1.5">
+            <span className="text-[11.5px] font-medium text-[#9BA1AE] block">
+              Hình dáng khung (Mask)
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: 'rect', label: 'Chữ nhật chuẩn' },
+                  { id: 'rounded', label: 'Bo góc mềm' },
+                  { id: 'arch', label: 'Vòm Arch Hàn' },
+                  { id: 'oval', label: 'Oval nghệ thuật' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() =>
+                    onUpdateSlot(selectedSlot.slotId, { maskShape: m.id as SlotMaskShape })
+                  }
+                  className={`py-1.5 px-2 text-[11.5px] rounded border cursor-pointer transition-colors ${
+                    (selectedSlot.maskShape ?? selectedSlotDef?.defaultMask ?? 'rect') === m.id
+                      ? 'bg-[#202736] border-[#2563EB] text-white'
+                      : 'bg-[#111215] border-[#262A33] text-[#9BA1AE] hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2">
             <div className="flex justify-between text-[11.5px]">
               <span className="text-[#9BA1AE]">Phóng to cắt cúp</span>
@@ -318,7 +544,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             />
           </div>
 
-          {/* Pan X / Y */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <div className="flex justify-between text-[11px]">
@@ -361,7 +586,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           </div>
 
-          {/* Fit Mode & Rotate */}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -388,10 +612,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </button>
           </div>
 
-          {/* Color Grading Preset */}
           <div className="space-y-2">
             <span className="text-[11.5px] font-medium text-[#9BA1AE] block">
-              Bộ lọc màu sắc (Color Grade)
+              Bộ lọc màu Studio (Color Grade)
             </span>
             <div className="space-y-1">
               {PHOTO_FILTERS.map((f) => (
@@ -423,6 +646,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 rotation: 0,
                 filter: 'none',
                 fitMode: 'cover',
+                maskShape: selectedSlotDef?.defaultMask ?? 'rect',
               })
             }
             className="w-full inline-flex items-center justify-center gap-1.5 py-2 text-[12px] text-[#9BA1AE] hover:text-white bg-[#121418] border border-[#262A33] rounded-md cursor-pointer transition-colors"
@@ -432,7 +656,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </button>
         </div>
       ) : (
-        /* MODE 3: SPREAD LAYOUT SETTINGS */
+        /* MODE 4: SPREAD LAYOUT SETTINGS */
         <div className="p-4 space-y-5">
           <div className="border-b border-[#262A33] pb-3">
             <h2 className="text-[13px] font-semibold text-[#F4F5F7]">Thiết kế trang đôi</h2>
@@ -441,7 +665,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </p>
           </div>
 
-          {/* Paper Background Swatches */}
           <div className="space-y-2">
             <span className="text-[11.5px] font-medium text-[#9BA1AE] block">
               Màu nền giấy Album
@@ -453,7 +676,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <button
                     key={sw.id}
                     type="button"
-                    onClick={() => onUpdateSpread({ backgroundColor: sw.hex })}
+                    onClick={() =>
+                      onUpdateSpread({
+                        backgroundColor: sw.hex,
+                        backgroundTextureId: 'none',
+                        backgroundImageSrc: null,
+                      })
+                    }
                     className={`p-1.5 rounded-md border text-left transition-colors cursor-pointer ${
                       active
                         ? 'border-[#2563EB] bg-[#202736]'
@@ -478,14 +707,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <input
                   type="color"
                   value={spread.backgroundColor}
-                  onChange={(e) => onUpdateSpread({ backgroundColor: e.target.value })}
+                  onChange={(e) =>
+                    onUpdateSpread({
+                      backgroundColor: e.target.value,
+                      backgroundTextureId: 'none',
+                      backgroundImageSrc: null,
+                    })
+                  }
                   className="w-6 h-5 bg-transparent border-0 cursor-pointer"
                 />
               </label>
             </div>
           </div>
 
-          {/* Margin & Gap Sliders (in physical millimeters) */}
           <div className="space-y-4 pt-2 border-t border-[#262A33]">
             <div className="space-y-1.5">
               <div className="flex justify-between text-[11.5px]">
@@ -560,7 +794,6 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </div>
           </div>
 
-          {/* Typography & Batch Actions */}
           <div className="space-y-2 pt-3 border-t border-[#262A33]">
             <button
               type="button"

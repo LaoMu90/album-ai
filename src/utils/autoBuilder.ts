@@ -1,4 +1,5 @@
 import {
+  AlbumConceptStyle,
   AlbumPhoto,
   AlbumSizeSpec,
   AlbumSpread,
@@ -12,18 +13,11 @@ function getSpreadTemplatesByCount(count: number): LayoutTemplate[] {
   return LAYOUT_TEMPLATES.filter((t) => !t.isCover && t.slotCount === count);
 }
 
-/**
- * Scores how well a photo's aspect ratio matches a slot's physical aspect ratio.
- * Lower score = better match (0 = perfect match).
- */
 function ratioMismatch(photo: AlbumPhoto, slotAspect: number): number {
   const photoAspect = photo.width / Math.max(1, photo.height);
   return Math.abs(Math.log(photoAspect / Math.max(0.1, slotAspect)));
 }
 
-/**
- * Finds the best assignment of `photos` into `template.slots` minimizing aspect ratio distortion.
- */
 function assignPhotosToTemplate(
   photos: AlbumPhoto[],
   template: LayoutTemplate,
@@ -34,7 +28,6 @@ function assignPhotosToTemplate(
   const slots: Record<string, SlotInstance> = {};
   let totalScore = 0;
 
-  // Sort slots by most extreme aspect ratio first so panoramas/portraits get matched first
   const orderedSlotIndices = slotDefs
     .map((s, idx) => {
       const physicalAspect = (s.w * spreadAspect) / Math.max(0.01, s.h);
@@ -44,7 +37,7 @@ function assignPhotosToTemplate(
 
   for (const item of orderedSlotIndices) {
     if (remainingPhotos.length === 0) {
-      slots[item.s.id] = createEmptySlot(item.s.id, null);
+      slots[item.s.id] = createEmptySlot(item.s.id, null, item.s.defaultMask);
       continue;
     }
 
@@ -59,32 +52,31 @@ function assignPhotosToTemplate(
     }
 
     const chosen = remainingPhotos.splice(bestPhotoIdx, 1)[0];
-    slots[item.s.id] = createEmptySlot(item.s.id, chosen.id);
+    slots[item.s.id] = createEmptySlot(item.s.id, chosen.id, item.s.defaultMask);
     totalScore += bestCost;
   }
 
   return { score: totalScore / Math.max(1, photos.length), slots };
 }
 
-/**
- * Picks the highest-scoring layout template for a group of photos, avoiding immediate repetition.
- */
 function pickBestTemplateForGroup(
   photos: AlbumPhoto[],
   spreadAspect: number,
+  concept: AlbumConceptStyle,
   lastTemplateId: string | null
 ): { template: LayoutTemplate; slots: Record<string, SlotInstance> } {
   const count = Math.min(6, Math.max(1, photos.length));
   const candidates = getSpreadTemplatesByCount(count);
 
-  let bestTemplate = candidates[0] ?? LAYOUT_TEMPLATES[3];
+  let bestTemplate = candidates[0] ?? LAYOUT_TEMPLATES[4];
   let bestSlots: Record<string, SlotInstance> = {};
   let bestScore = Infinity;
 
   for (const tpl of candidates) {
     const { score, slots } = assignPhotosToTemplate(photos, tpl, spreadAspect);
     const repeatPenalty = tpl.id === lastTemplateId ? 0.35 : 0;
-    const total = score + repeatPenalty;
+    const conceptBonus = tpl.category === concept ? -0.22 : 0;
+    const total = score + repeatPenalty + conceptBonus;
     if (total < bestScore) {
       bestScore = total;
       bestTemplate = tpl;
@@ -96,7 +88,8 @@ function pickBestTemplateForGroup(
 }
 
 /**
- * Automatically builds a full set of professionally designed album spreads from a photo list.
+ * Tizino-style Smart Auto-Design Album engine:
+ * Matches photo orientations + wedding concept style + cover & optional typo accents.
  */
 export function autoBuildAlbum(
   allPhotos: AlbumPhoto[],
@@ -115,25 +108,36 @@ export function autoBuildAlbum(
   const spreads: AlbumSpread[] = [];
   const queue = [...pool];
 
-  // 1. Optional Cover Spread
+  const isDarkBg =
+    options.backgroundTextureId === 'studio-matte-dark' ||
+    options.backgroundColor === '#1C1D21' ||
+    options.backgroundColor === '#0E0F12' ||
+    options.backgroundColor === '#1A232E';
+
+  const defaultTextColor = isDarkBg ? '#F4F5F7' : '#2B2825';
+
+  // 1. Auto Cover Spread tailored to selected Concept
   if (options.includeCover && queue.length > 0) {
-    // Prefer a portrait/square photo for cover-split-right or landscape for cover-full-bleed
     const landscapeIdx = queue.findIndex((p) => p.orientation === 'landscape');
     const portraitIdx = queue.findIndex((p) => p.orientation === 'portrait');
     const coverPhoto =
-      portraitIdx >= 0
-        ? queue[portraitIdx]
-        : landscapeIdx >= 0
-          ? queue[landscapeIdx]
+      options.concept === 'fashion' && landscapeIdx >= 0
+        ? queue[landscapeIdx]
+        : portraitIdx >= 0
+          ? queue[portraitIdx]
           : queue[0];
 
-    const isDarkBg =
-      options.backgroundColor === '#1C1D21' ||
-      options.backgroundColor === '#0E0F12' ||
-      options.backgroundColor === '#1A232E';
+    const coverTemplateId =
+      options.concept === 'korean'
+        ? 'cover-arch-korean'
+        : options.concept === 'fashion' && coverPhoto.orientation === 'landscape'
+          ? 'cover-full-bleed'
+          : options.concept === 'classic'
+            ? 'cover-framed-classic'
+            : 'cover-split-right';
 
-    const useFullBleedCover = coverPhoto.orientation === 'landscape' && portraitIdx < 0;
-    const coverTemplateId = useFullBleedCover ? 'cover-full-bleed' : 'cover-split-right';
+    const useFullBleedCover = coverTemplateId === 'cover-full-bleed';
+    const coverMask = coverTemplateId === 'cover-arch-korean' ? 'arch' : 'rect';
 
     spreads.push({
       id: `spread-auto-cover-${Date.now()}`,
@@ -141,50 +145,55 @@ export function autoBuildAlbum(
       isCover: true,
       templateId: coverTemplateId,
       backgroundColor: options.backgroundColor,
+      backgroundTextureId: options.backgroundTextureId,
       marginMm: options.marginMm,
       gapMm: options.gapMm,
       cornerRadiusMm: 0,
       borderWidthMm: 0,
       borderColor: isDarkBg ? '#2B2F38' : '#E5E2DC',
       slots: {
-        s1: createEmptySlot('s1', coverPhoto.id),
+        s1: createEmptySlot('s1', coverPhoto.id, coverMask),
       },
       textLayers: [
         {
           id: `txt-auto-title-${Date.now()}`,
-          text: options.coverTitle || 'ALBUM KỶ NIỆM',
-          x: useFullBleedCover ? 50 : 25,
-          y: useFullBleedCover ? 80 : 45,
-          fontFamily: 'serif',
-          fontSizePct: 5.4,
-          color: useFullBleedCover ? '#FFFFFF' : isDarkBg ? '#F4F5F7' : '#1C1D21',
+          text: options.coverTitle || 'Trăm Năm Hạnh Phúc',
+          subText: options.coverSubtitle || 'KỶ NIỆM NGÀY CHUNG ĐÔI · 2026',
+          x: useFullBleedCover ? 50 : 27,
+          y: useFullBleedCover ? 82 : 50,
+          fontFamily: options.concept === 'korean' ? 'script' : 'serif',
+          subFontFamily: 'sans',
+          fontSizePct: options.concept === 'korean' ? 6.4 : 5.4,
+          color: useFullBleedCover ? '#FFFFFF' : defaultTextColor,
           align: 'center',
-          letterSpacing: 16,
+          letterSpacing: options.concept === 'korean' ? 3 : 16,
           weight: 400,
           italic: false,
+          opacity: 1,
+          rotation: 0,
+          dividerStyle: options.concept === 'fashion' ? 'diamond' : 'line',
         },
-        ...(options.coverSubtitle
+      ],
+      decorLayers:
+        options.concept === 'korean'
           ? [
               {
-                id: `txt-auto-sub-${Date.now()}`,
-                text: options.coverSubtitle,
-                x: useFullBleedCover ? 50 : 25,
-                y: useFullBleedCover ? 89 : 55,
-                fontFamily: 'sans' as const,
-                fontSizePct: 2.0,
-                color: useFullBleedCover ? '#E8E6E1' : isDarkBg ? '#A1A6B3' : '#6B6760',
-                align: 'center' as const,
-                letterSpacing: 22,
-                weight: 400 as const,
-                italic: false,
+                id: `dec-auto-cover-${Date.now()}`,
+                type: 'botanical-sprig',
+                x: 27,
+                y: 28,
+                widthPct: 12,
+                heightPct: 10,
+                color: isDarkBg ? '#C2A676' : '#9B9483',
+                opacity: 0.72,
+                rotation: 0,
               },
             ]
-          : []),
-      ],
+          : [],
     });
   }
 
-  // 2. Determine chunking pattern by selected density
+  // 2. Interior Spreads chunking by density & concept
   const pattern =
     options.density === 'minimal'
       ? [1, 2, 1, 2, 2]
@@ -196,11 +205,16 @@ export function autoBuildAlbum(
   let lastTemplateId: string | null = null;
   let spreadCounter = 1;
 
+  const accentPhrases = [
+    { main: 'THE WEDDING STORY', sub: 'FOREVER BEGINS TODAY' },
+    { main: 'Ngày Chung Đôi', sub: 'NẮM TAY NHAU ĐI QUA NĂM THÁNG' },
+    { main: '우리의 이야기', sub: 'OUR LOVE STORY' },
+  ];
+
   while (queue.length > 0) {
     let take = pattern[patternIdx % pattern.length];
     patternIdx++;
 
-    // If next photo is a very wide landscape (panoramic) and density isn't dense, spotlight it solo
     if (
       options.density !== 'dense' &&
       queue[0].width / Math.max(1, queue[0].height) > 1.65 &&
@@ -214,24 +228,67 @@ export function autoBuildAlbum(
     }
 
     const chunk = queue.splice(0, take);
-    const { template, slots } = pickBestTemplateForGroup(chunk, spreadAspect, lastTemplateId);
+    const { template, slots } = pickBestTemplateForGroup(
+      chunk,
+      spreadAspect,
+      options.concept,
+      lastTemplateId
+    );
     lastTemplateId = template.id;
+
+    // Optional concept filter on korean concept
+    if (options.concept === 'korean') {
+      Object.values(slots).forEach((s) => {
+        s.filter = 'korean-clean';
+      });
+    }
 
     const pageStart = String((spreadCounter - 1) * 2 + 1).padStart(2, '0');
     const pageEnd = String(spreadCounter * 2).padStart(2, '0');
+
+    const addAccentTypo =
+      options.includeAccentTypos &&
+      template.slotCount === 1 &&
+      spreadCounter <= 3;
+
+    const phrase = accentPhrases[(spreadCounter - 1) % accentPhrases.length];
 
     spreads.push({
       id: `spread-auto-${Date.now()}-${spreadCounter}`,
       title: `Trang ${pageStart}–${pageEnd}`,
       templateId: template.id,
       backgroundColor: options.backgroundColor,
+      backgroundTextureId: options.backgroundTextureId,
       marginMm: options.marginMm,
       gapMm: options.gapMm,
       cornerRadiusMm: 0,
       borderWidthMm: 0,
       borderColor: '#E5E2DC',
       slots,
-      textLayers: [],
+      textLayers: addAccentTypo
+        ? [
+            {
+              id: `txt-auto-sp-${Date.now()}-${spreadCounter}`,
+              text: phrase.main,
+              subText: phrase.sub,
+              x: template.id === 'spread-1-right-hero' ? 22 : 22,
+              y: template.id === 'spread-1-right-hero' ? 50 : 84,
+              fontFamily: options.concept === 'korean' ? 'script' : 'serif',
+              subFontFamily: 'sans',
+              fontSizePct: 4.4,
+              color:
+                template.id === 'spread-1-panoramic' ? '#FFFFFF' : defaultTextColor,
+              align: 'center',
+              letterSpacing: options.concept === 'korean' ? 4 : 16,
+              weight: 400,
+              italic: false,
+              opacity: 0.92,
+              rotation: 0,
+              dividerStyle: 'line',
+            },
+          ]
+        : [],
+      decorLayers: [],
     });
 
     spreadCounter++;
@@ -240,20 +297,17 @@ export function autoBuildAlbum(
   return spreads;
 }
 
-/**
- * Cycles or smartly switches the active spread to the next layout template matching its current photo count,
- * preserving all placed photos and their custom filters/crops where possible.
- */
 export function cycleSpreadLayout(
   spread: AlbumSpread,
   allPhotos: AlbumPhoto[],
-  sizeSpec: AlbumSizeSpec
+  sizeSpec: AlbumSizeSpec,
+  customTemplates: LayoutTemplate[] = []
 ): AlbumSpread {
   const placedPhotos: AlbumPhoto[] = Object.values(spread.slots)
     .map((s) => allPhotos.find((p) => p.id === s.photoId))
     .filter((p): p is AlbumPhoto => Boolean(p));
 
-  const currentTpl = getTemplateById(spread.templateId);
+  const currentTpl = getTemplateById(spread.templateId, customTemplates);
   const targetCount = placedPhotos.length > 0 ? Math.min(6, placedPhotos.length) : currentTpl.slotCount;
 
   const candidates = spread.isCover
@@ -275,14 +329,12 @@ export function cycleSpreadLayout(
   };
 }
 
-/**
- * Applies a specifically chosen layout template to an existing spread, preserving existing photos.
- */
 export function applyTemplateToSpread(
   spread: AlbumSpread,
-  templateId: string
+  templateId: string,
+  customTemplates: LayoutTemplate[] = []
 ): AlbumSpread {
-  const template = getTemplateById(templateId);
+  const template = getTemplateById(templateId, customTemplates);
   const existingInstances = Object.values(spread.slots).filter((s) => s.photoId !== null);
 
   const newSlots: Record<string, SlotInstance> = {};
@@ -292,9 +344,10 @@ export function applyTemplateToSpread(
       newSlots[slotDef.id] = {
         ...prev,
         slotId: slotDef.id,
+        maskShape: slotDef.defaultMask ?? prev.maskShape ?? 'rect',
       };
     } else {
-      newSlots[slotDef.id] = createEmptySlot(slotDef.id, null);
+      newSlots[slotDef.id] = createEmptySlot(slotDef.id, null, slotDef.defaultMask);
     }
   });
 

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Plus, Copy, Trash2 } from 'lucide-react';
-import { AlbumPhoto, AlbumSizeSpec, AlbumSpread } from '../types/album';
+import { AlbumPhoto, AlbumSizeSpec, AlbumSpread, LayoutTemplate } from '../types/album';
 import { getCssFilter, getTemplateById } from '../data/presets';
+import { getTexturePreset } from '../data/creativeAssets';
 import { computeSlotRect, getSpreadMetrics } from '../utils/printMetrics';
 
 interface FilmstripProps {
@@ -9,6 +10,7 @@ interface FilmstripProps {
   activeSpreadId: string;
   photos: AlbumPhoto[];
   sizeSpec: AlbumSizeSpec;
+  customTemplates: LayoutTemplate[];
   onSelectSpread: (spreadId: string) => void;
   onAddSpread: () => void;
   onDuplicateSpread: (spreadId: string) => void;
@@ -21,6 +23,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
   activeSpreadId,
   photos,
   sizeSpec,
+  customTemplates,
   onSelectSpread,
   onAddSpread,
   onDuplicateSpread,
@@ -42,7 +45,8 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
     >
       {spreads.map((spread, index) => {
         const isActive = spread.id === activeSpreadId;
-        const template = getTemplateById(spread.templateId);
+        const template = getTemplateById(spread.templateId, customTemplates);
+        const texturePreset = getTexturePreset(spread.backgroundTextureId);
         const isDropTarget = overIndex === index && dragIndex !== null && dragIndex !== index;
 
         return (
@@ -84,12 +88,15 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
               isDropTarget ? 'translate-x-1' : ''
             }`}
           >
-            {/* Miniature Spread Render */}
             <div
               style={{
                 width: `${thumbWidth}px`,
                 height: `${thumbHeight}px`,
-                backgroundColor: spread.backgroundColor,
+                background: spread.backgroundImageSrc
+                  ? `url(${spread.backgroundImageSrc}) center / cover no-repeat`
+                  : spread.backgroundTextureId && spread.backgroundTextureId !== 'none'
+                    ? texturePreset.cssBackground
+                    : spread.backgroundColor,
               }}
               className={`relative rounded-sm overflow-hidden transition-all ${
                 isActive
@@ -101,6 +108,7 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
                 const slotInst = spread.slots[slotDef.id];
                 const photo = slotInst?.photoId ? photoMap.get(slotInst.photoId) : undefined;
                 const rect = computeSlotRect(slotDef, spread, sizeSpec);
+                const mask = slotInst?.maskShape ?? slotDef.defaultMask ?? 'rect';
 
                 return (
                   <div
@@ -110,6 +118,12 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
                       top: `${rect.top * 100}%`,
                       width: `${rect.width * 100}%`,
                       height: `${rect.height * 100}%`,
+                      borderRadius:
+                        mask === 'oval'
+                          ? '50%'
+                          : mask === 'arch'
+                            ? '999px 999px 0 0'
+                            : undefined,
                     }}
                     className={`absolute overflow-hidden ${photo ? '' : 'bg-black/15'}`}
                   >
@@ -132,10 +146,8 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
                 );
               })}
 
-              {/* Center Spine Hairline */}
               <div className="absolute inset-y-0 left-1/2 w-px bg-black/25 pointer-events-none" />
 
-              {/* Quick Hover Controls */}
               <div className="absolute top-1 right-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button
                   type="button"
@@ -164,7 +176,6 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
               </div>
             </div>
 
-            {/* Clean Unboxed Caption */}
             <span
               className={`mt-1.5 text-[11px] font-medium tabular-nums whitespace-nowrap ${
                 isActive ? 'text-[#F4F5F7]' : 'text-[#8B92A2] group-hover:text-[#D5D9E2]'
@@ -176,7 +187,6 @@ export const Filmstrip: React.FC<FilmstripProps> = ({
         );
       })}
 
-      {/* Add New Spread Button */}
       <button
         type="button"
         onClick={onAddSpread}

@@ -20,23 +20,30 @@ import {
   AlbumSizeSpec,
   AlbumSpread,
   CanvasGuideOptions,
+  DecorLayer,
+  LayoutTemplate,
   SlotInstance,
+  SlotMaskShape,
   TextLayer,
 } from '../types/album';
 import { getCssFilter, getTemplateById } from '../data/presets';
+import { getTexturePreset } from '../data/creativeAssets';
 import {
   computeSlotRect,
   evaluateSlotDpi,
   formatLength,
   getSpreadMetrics,
 } from '../utils/printMetrics';
+import { DecorSvg } from './DecorSvg';
 
 interface SpreadCanvasProps {
   spread: AlbumSpread;
   photos: AlbumPhoto[];
   sizeSpec: AlbumSizeSpec;
+  customTemplates: LayoutTemplate[];
   selectedSlotId: string | null;
   selectedTextId: string | null;
+  selectedDecorId: string | null;
   guides: CanvasGuideOptions;
   canUndo: boolean;
   canRedo: boolean;
@@ -44,23 +51,49 @@ interface SpreadCanvasProps {
   onRedo: () => void;
   onSelectSlot: (slotId: string | null) => void;
   onSelectText: (textId: string | null) => void;
+  onSelectDecor: (decorId: string | null) => void;
   onDropPhotoToSlot: (slotId: string, photoId: string) => void;
   onDropExternalFilesToSlot: (slotId: string, files: FileList) => void;
+  onDropTypoToCanvas: (presetId: string, xPct: number, yPct: number) => void;
+  onDropDecorToCanvas: (presetId: string, xPct: number, yPct: number) => void;
   onSwapSlots: (sourceSlotId: string, targetSlotId: string) => void;
   onUpdateSlot: (slotId: string, patch: Partial<SlotInstance>) => void;
   onClearSlot: (slotId: string) => void;
   onUpdateTextLayer: (textId: string, patch: Partial<TextLayer>) => void;
+  onUpdateDecorLayer: (decorId: string, patch: Partial<DecorLayer>) => void;
   onAddTextLayer: () => void;
   onCycleLayout: () => void;
   onToggleGuide: (key: keyof CanvasGuideOptions) => void;
+}
+
+function getSlotBorderRadius(
+  maskShape: SlotMaskShape | undefined,
+  fullBleed: boolean | undefined,
+  cornerRadiusPx: number,
+  widthPx: number
+): string {
+  if (fullBleed && (!maskShape || maskShape === 'rect')) return '0px';
+  if (maskShape === 'arch') {
+    const r = Math.round(widthPx / 2);
+    return `${r}px ${r}px 0px 0px`;
+  }
+  if (maskShape === 'oval') {
+    return '50%';
+  }
+  if (maskShape === 'rounded') {
+    return `${Math.max(12, cornerRadiusPx)}px`;
+  }
+  return `${cornerRadiusPx}px`;
 }
 
 export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
   spread,
   photos,
   sizeSpec,
+  customTemplates,
   selectedSlotId,
   selectedTextId,
+  selectedDecorId,
   guides,
   canUndo,
   canRedo,
@@ -68,23 +101,26 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
   onRedo,
   onSelectSlot,
   onSelectText,
+  onSelectDecor,
   onDropPhotoToSlot,
   onDropExternalFilesToSlot,
+  onDropTypoToCanvas,
+  onDropDecorToCanvas,
   onSwapSlots,
   onUpdateSlot,
   onClearSlot,
   onUpdateTextLayer,
+  onUpdateDecorLayer,
   onAddTextLayer,
   onCycleLayout,
   onToggleGuide,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const spreadBoxRef = useRef<HTMLDivElement>(null);
-  const [stageSize, setStageSize] = useState({ width: 840, height: 520 });
+  const [stageSize, setStageSize] = useState({ width: 820, height: 520 });
   const [zoomPct, setZoomPct] = useState<number>(100);
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
 
-  // Pan state for dragging image focal point inside selected slot
   const panStateRef = useRef<{
     slotId: string;
     startX: number;
@@ -95,9 +131,16 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
     slotHeightPx: number;
   } | null>(null);
 
-  // Drag state for repositioning text layers directly on canvas
   const textDragRef = useRef<{
     textId: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  const decorDragRef = useRef<{
+    decorId: string;
     startX: number;
     startY: number;
     origX: number;
@@ -120,10 +163,10 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
   }, []);
 
   const metrics = getSpreadMetrics(sizeSpec);
-  const template = getTemplateById(spread.templateId);
+  const template = getTemplateById(spread.templateId, customTemplates);
   const photoMap = new Map(photos.map((p) => [p.id, p]));
+  const texturePreset = getTexturePreset(spread.backgroundTextureId);
 
-  // Calculate base fitted spread dimensions within the center viewport
   const padX = 64;
   const padY = 64;
   const availW = Math.max(240, stageSize.width - padX);
@@ -143,7 +186,6 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
   const bleedPx = sizeSpec.bleedMm * pxPerMm;
   const safeZonePx = 10 * pxPerMm;
 
-  // Global mouse listeners for smooth photo panning & text dragging
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (panStateRef.current) {
@@ -163,12 +205,21 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
         const nextX = Math.max(4, Math.min(96, Math.round((td.origX + dxPct) * 10) / 10));
         const nextY = Math.max(4, Math.min(96, Math.round((td.origY + dyPct) * 10) / 10));
         onUpdateTextLayer(td.textId, { x: nextX, y: nextY });
+      } else if (decorDragRef.current && spreadBoxRef.current) {
+        const dd = decorDragRef.current;
+        const rect = spreadBoxRef.current.getBoundingClientRect();
+        const dxPct = ((e.clientX - dd.startX) / Math.max(1, rect.width)) * 100;
+        const dyPct = ((e.clientY - dd.startY) / Math.max(1, rect.height)) * 100;
+        const nextX = Math.max(2, Math.min(98, Math.round((dd.origX + dxPct) * 10) / 10));
+        const nextY = Math.max(2, Math.min(98, Math.round((dd.origY + dyPct) * 10) / 10));
+        onUpdateDecorLayer(dd.decorId, { x: nextX, y: nextY });
       }
     };
 
     const handleMouseUp = () => {
       panStateRef.current = null;
       textDragRef.current = null;
+      decorDragRef.current = null;
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -177,13 +228,41 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [onUpdateSlot, onUpdateTextLayer]);
+  }, [onUpdateSlot, onUpdateTextLayer, onUpdateDecorLayer]);
+
+  const handleCanvasDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!spreadBoxRef.current) return;
+    const rect = spreadBoxRef.current.getBoundingClientRect();
+    const xPct = Math.max(8, Math.min(92, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+    const yPct = Math.max(8, Math.min(92, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+
+    const typoId = e.dataTransfer.getData('application/x-album-typo');
+    if (typoId) {
+      onDropTypoToCanvas(typoId, xPct, yPct);
+      return;
+    }
+
+    const decorId = e.dataTransfer.getData('application/x-album-decor');
+    if (decorId) {
+      onDropDecorToCanvas(decorId, xPct, yPct);
+    }
+  };
+
+  const spreadBgStyle: React.CSSProperties = {
+    width: `${displayW}px`,
+    height: `${displayH}px`,
+    background: spread.backgroundImageSrc
+      ? `url(${spread.backgroundImageSrc}) center / cover no-repeat`
+      : spread.backgroundTextureId && spread.backgroundTextureId !== 'none'
+        ? texturePreset.cssBackground
+        : spread.backgroundColor,
+  };
 
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-[#111215] relative">
       {/* Workspace Precision Toolbar */}
       <div className="h-11 shrink-0 bg-[#16181D] border-b border-[#262A33] px-4 flex items-center justify-between gap-4 select-none">
-        {/* Left: History + Quick Spread Actions */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -225,7 +304,7 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
           </button>
         </div>
 
-        {/* Center: Clean Print Spec Readout (Unboxed Typography) */}
+        {/* Print Spec Readout */}
         <div className="hidden xl:flex items-center gap-2 text-[12px] text-[#8B92A2] font-mono tabular-nums">
           <span className="text-[#D8DCE6] font-sans font-medium">{spread.title}</span>
           <span aria-hidden="true">·</span>
@@ -241,7 +320,7 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
           <span>{sizeSpec.dpi} DPI</span>
         </div>
 
-        {/* Right: Print Guides + Zoom Controls */}
+        {/* Guides & Zoom */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 bg-[#111215] p-0.5 rounded-md border border-[#262A33]">
             <button
@@ -306,12 +385,13 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
         </div>
       </div>
 
-      {/* Main Centered Dark Studio Pasteboard */}
+      {/* Centered Studio Pasteboard */}
       <div
         ref={stageRef}
         onClick={() => {
           onSelectSlot(null);
           onSelectText(null);
+          onSelectDecor(null);
         }}
         className="flex-1 overflow-auto flex items-center justify-center p-6 relative"
         style={{
@@ -320,15 +400,12 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
           backgroundSize: '20px 20px',
         }}
       >
-        {/* Physical Spread Container */}
         <div
           ref={spreadBoxRef}
-          style={{
-            width: `${displayW}px`,
-            height: `${displayH}px`,
-            backgroundColor: spread.backgroundColor,
-          }}
-          className="relative shrink-0 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-white/10 select-none transition-[background-color] duration-150"
+          style={spreadBgStyle}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleCanvasDrop}
+          className="relative shrink-0 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-white/10 select-none"
         >
           {/* Photo Slots */}
           {template.slots.map((slotDef) => {
@@ -341,6 +418,7 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
               rotation: 0,
               filter: 'none' as const,
               fitMode: 'cover' as const,
+              maskShape: slotDef.defaultMask ?? 'rect',
             };
             const photo = slotInst.photoId ? photoMap.get(slotInst.photoId) : undefined;
             const rect = computeSlotRect(slotDef, spread, sizeSpec);
@@ -351,8 +429,15 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
             const topPx = rect.top * displayH;
             const widthPx = rect.width * displayW;
             const heightPx = rect.height * displayH;
-            const radiusPx = slotDef.fullBleed ? 0 : spread.cornerRadiusMm * pxPerMm;
+            const cornerRadiusPx = slotDef.fullBleed ? 0 : spread.cornerRadiusMm * pxPerMm;
             const borderPx = slotDef.fullBleed ? 0 : spread.borderWidthMm * pxPerMm;
+            const effectiveMask = slotInst.maskShape ?? slotDef.defaultMask ?? 'rect';
+            const borderRadiusCss = getSlotBorderRadius(
+              effectiveMask,
+              slotDef.fullBleed,
+              cornerRadiusPx,
+              widthPx
+            );
 
             const dpiEval = photo
               ? evaluateSlotDpi(photo, slotDef, slotInst, spread, sizeSpec)
@@ -377,8 +462,17 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  e.stopPropagation();
                   setDragOverSlotId(null);
+
+                  // Let Typo/Decor drops bubble to canvas handler!
+                  if (
+                    e.dataTransfer.getData('application/x-album-typo') ||
+                    e.dataTransfer.getData('application/x-album-decor')
+                  ) {
+                    return;
+                  }
+
+                  e.stopPropagation();
 
                   const sourceSlotId = e.dataTransfer.getData('application/x-album-slot');
                   if (sourceSlotId && sourceSlotId !== slotDef.id) {
@@ -402,6 +496,7 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectText(null);
+                  onSelectDecor(null);
                   onSelectSlot(slotDef.id);
                 }}
                 onMouseDown={(e) => {
@@ -433,7 +528,7 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                   top: `${topPx}px`,
                   width: `${widthPx}px`,
                   height: `${heightPx}px`,
-                  borderRadius: `${radiusPx}px`,
+                  borderRadius: borderRadiusCss,
                   border:
                     borderPx > 0 ? `${Math.max(1, borderPx)}px solid ${spread.borderColor}` : undefined,
                 }}
@@ -463,7 +558,6 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                       className="pointer-events-none select-none transition-transform duration-75"
                     />
 
-                    {/* Effective DPI Quality Readout */}
                     {guides.showDpiBadges && dpiEval && (
                       <div
                         className={`absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums font-medium flex items-center gap-1 pointer-events-none ${
@@ -479,7 +573,6 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                       </div>
                     )}
 
-                    {/* Floating Quick Toolbar when Slot is Selected */}
                     {isSelected && (
                       <div
                         onClick={(e) => e.stopPropagation()}
@@ -520,7 +613,6 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                       </div>
                     )}
 
-                    {/* Pan Hint on Selected Slot */}
                     {isSelected && (
                       <div className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-[#E5E8EE] flex items-center gap-1 pointer-events-none">
                         <Move className="w-2.5 h-2.5" />
@@ -540,10 +632,56 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
             );
           })}
 
-          {/* Editable Typography Layers */}
+          {/* Creative Decorative Vector Layers */}
+          {(spread.decorLayers ?? []).map((decor) => {
+            const isSelected = selectedDecorId === decor.id;
+            return (
+              <div
+                key={decor.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectSlot(null);
+                  onSelectText(null);
+                  onSelectDecor(decor.id);
+                }}
+                onMouseDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  onSelectSlot(null);
+                  onSelectText(null);
+                  onSelectDecor(decor.id);
+                  decorDragRef.current = {
+                    decorId: decor.id,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origX: decor.x,
+                    origY: decor.y,
+                  };
+                }}
+                style={{
+                  left: `${decor.x}%`,
+                  top: `${decor.y}%`,
+                  width: `${decor.widthPct}%`,
+                  height: `${decor.heightPct}%`,
+                  transform: `translate(-50%, -50%) rotate(${decor.rotation}deg)`,
+                  opacity: decor.opacity,
+                }}
+                className={`absolute z-25 cursor-move ${
+                  isSelected
+                    ? 'ring-1 ring-[#2563EB] bg-[#2563EB]/5'
+                    : 'hover:ring-1 hover:ring-[#60A5FA]/50'
+                }`}
+              >
+                <DecorSvg type={decor.type} color={decor.color} className="w-full h-full pointer-events-none" />
+              </div>
+            );
+          })}
+
+          {/* Editable Typography / Tizino Typo Lockups */}
           {spread.textLayers.map((layer) => {
             const isSelected = selectedTextId === layer.id;
-            const fontSizePx = Math.max(10, (layer.fontSizePct / 100) * displayH);
+            const fontSizePx = Math.max(11, (layer.fontSizePct / 100) * displayH);
+            const subFontSizePx = Math.max(8, fontSizePx * 0.34);
 
             return (
               <div
@@ -551,12 +689,14 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectSlot(null);
+                  onSelectDecor(null);
                   onSelectText(layer.id);
                 }}
                 onMouseDown={(e) => {
                   if (e.button !== 0) return;
                   e.stopPropagation();
                   onSelectSlot(null);
+                  onSelectDecor(null);
                   onSelectText(layer.id);
                   textDragRef.current = {
                     textId: layer.id,
@@ -569,30 +709,86 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                 style={{
                   left: `${layer.x}%`,
                   top: `${layer.y}%`,
-                  transform:
+                  transform: `${
                     layer.align === 'center'
                       ? 'translate(-50%, -50%)'
                       : layer.align === 'right'
                         ? 'translate(-100%, -50%)'
-                        : 'translate(0, -50%)',
-                  fontFamily:
-                    layer.fontFamily === 'serif'
-                      ? 'var(--font-serif)'
-                      : 'var(--font-sans)',
-                  fontSize: `${fontSizePx}px`,
+                        : 'translate(0, -50%)'
+                  } rotate(${layer.rotation ?? 0}deg)`,
                   color: layer.color,
-                  letterSpacing: `${layer.letterSpacing / 100}em`,
-                  fontWeight: layer.weight,
-                  fontStyle: layer.italic ? 'italic' : 'normal',
+                  opacity: layer.opacity ?? 1,
                   textAlign: layer.align,
                 }}
-                className={`absolute z-30 whitespace-nowrap px-2 py-1 cursor-move transition-shadow ${
+                className={`absolute z-30 whitespace-nowrap px-3 py-1.5 cursor-move transition-shadow ${
                   isSelected
                     ? 'ring-1 ring-[#2563EB] bg-[#2563EB]/10 rounded-sm'
                     : 'hover:ring-1 hover:ring-[#60A5FA]/60 rounded-sm'
                 }`}
               >
-                {layer.text || 'Chữ tiêu đề'}
+                <div
+                  style={{
+                    fontFamily:
+                      layer.fontFamily === 'script'
+                        ? 'var(--font-script)'
+                        : layer.fontFamily === 'serif'
+                          ? 'var(--font-serif)'
+                          : 'var(--font-sans)',
+                    fontSize: `${fontSizePx}px`,
+                    letterSpacing: `${layer.letterSpacing / 100}em`,
+                    fontWeight: layer.weight,
+                    fontStyle: layer.italic ? 'italic' : 'normal',
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {layer.text || 'Chữ tiêu đề'}
+                </div>
+
+                {layer.dividerStyle && layer.dividerStyle !== 'none' && (
+                  <div
+                    className="my-1.5 flex items-center gap-2 opacity-75"
+                    style={{
+                      justifyContent:
+                        layer.align === 'left'
+                          ? 'flex-start'
+                          : layer.align === 'right'
+                            ? 'flex-end'
+                            : 'center',
+                    }}
+                  >
+                    <span
+                      style={{ backgroundColor: layer.color, width: `${Math.max(18, fontSizePx * 0.9)}px` }}
+                      className="h-px block"
+                    />
+                    {layer.dividerStyle === 'diamond' && (
+                      <span
+                        style={{ borderColor: layer.color }}
+                        className="w-1.5 h-1.5 rotate-45 border block"
+                      />
+                    )}
+                    <span
+                      style={{ backgroundColor: layer.color, width: `${Math.max(18, fontSizePx * 0.9)}px` }}
+                      className="h-px block"
+                    />
+                  </div>
+                )}
+
+                {layer.subText && (
+                  <div
+                    style={{
+                      fontFamily:
+                        layer.subFontFamily === 'serif'
+                          ? 'var(--font-serif)'
+                          : 'var(--font-sans)',
+                      fontSize: `${subFontSizePx}px`,
+                      letterSpacing: '0.22em',
+                      opacity: 0.84,
+                    }}
+                    className="mt-1"
+                  >
+                    {layer.subText}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -613,10 +809,9 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
             </div>
           )}
 
-          {/* Print Bleed & Safe Zone Guides Overlay */}
+          {/* Print Bleed & Safe Zone Guides */}
           {guides.showBleed && (
             <>
-              {/* Outer Bleed Guide (Red) */}
               <div
                 style={{
                   top: `${-bleedPx}px`,
@@ -631,7 +826,6 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
                 </span>
               </div>
 
-              {/* Inner Safe Zone Guide (Cyan) */}
               {guides.showSafeZone && (
                 <div
                   style={{
@@ -646,7 +840,6 @@ export const SpreadCanvas: React.FC<SpreadCanvasProps> = ({
             </>
           )}
 
-          {/* Left / Right Page Indicators below spread */}
           <div className="absolute -bottom-6 inset-x-0 flex items-center justify-between text-[11px] text-[#7D8494] pointer-events-none font-mono">
             <span>{spread.isCover ? 'Bìa sau' : 'Trang trái'}</span>
             <span className="text-[#5C6373]">

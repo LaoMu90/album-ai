@@ -32,9 +32,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [progress, setProgress] = useState({ current: 0, total: 1, label: '' });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const metrics = getSpreadMetrics({ ...project.sizeSpec, dpi: targetDpi });
+  const effectiveDpi = format === 'pdf-client-demo' ? 150 : targetDpi;
+  const metrics = getSpreadMetrics({ ...project.sizeSpec, dpi: effectiveDpi });
 
-  // Pre-flight check across all spreads
   const preflight = useMemo(() => {
     const photoMap = new Map(photos.map((p) => [p.id, p]));
     let totalPlacedPhotos = 0;
@@ -42,7 +42,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     let lowDpiCount = 0;
 
     for (const sp of project.spreads) {
-      const tpl = getTemplateById(sp.templateId);
+      const tpl = getTemplateById(sp.templateId, project.customTemplates);
       for (const sDef of tpl.slots) {
         const inst = sp.slots[sDef.id];
         const photo = inst?.photoId ? photoMap.get(inst.photoId) : undefined;
@@ -74,18 +74,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     };
 
     try {
-      if (format === 'pdf-spread' || format === 'pdf-single') {
+      if (format === 'pdf-spread' || format === 'pdf-single' || format === 'pdf-client-demo') {
         await exportAlbumToPdf(project, photos, opts, (current, total, label) => {
           setProgress({ current, total, label });
         });
-        onExportComplete(`Đã xuất thành công file PDF in ấn (${targetDpi} DPI).`);
+        onExportComplete(
+          format === 'pdf-client-demo'
+            ? 'Đã xuất file PDF bản Demo gửi khách hàng duyệt!'
+            : `Đã xuất thành công file PDF in ấn (${targetDpi} DPI).`
+        );
       } else {
         setProgress({
           current: 1,
           total: 1,
           label: `Đang kết xuất ảnh ${activeSpread.title} (${targetDpi} DPI)...`,
         });
-        await exportSpreadToImage(activeSpread, photos, project.sizeSpec, opts);
+        await exportSpreadToImage(
+          activeSpread,
+          photos,
+          project.sizeSpec,
+          opts,
+          project.customTemplates
+        );
         onExportComplete(`Đã xuất ảnh độ phân giải cao cho ${activeSpread.title}.`);
       }
       onClose();
@@ -107,16 +117,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[640px] bg-[#181A20] border border-[#2C313D] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-[660px] bg-[#181A20] border border-[#2C313D] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
-        {/* Header */}
         <div className="px-6 py-4 border-b border-[#262A33] flex items-center justify-between">
           <div>
             <h2 className="text-[16px] font-semibold text-[#F4F5F7]">
-              Xuất file In Ấn chất lượng cao (PDF / Ảnh Lab)
+              Xuất file In Ấn Lab &amp; Bản Demo Duyệt Khách
             </h2>
             <p className="text-[12.5px] text-[#8B92A2] mt-0.5">
-              Chuẩn hóa kích thước vật lý, vùng tràn lề và dấu cắt xén dành cho nhà in.
+              Chuẩn hóa kích thước vật lý, vùng tràn lề, dấu cắt góc và PDF gọn nhẹ gửi khách duyệt.
             </p>
           </div>
           <button
@@ -129,9 +138,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-6 space-y-5 overflow-y-auto">
-          {/* File Name */}
           <div>
             <label className="text-[12px] font-semibold text-[#C5CAD6] block mb-1.5">
               Tên file xuất
@@ -145,33 +152,32 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             />
           </div>
 
-          {/* Export Format */}
           <div className="space-y-2">
             <label className="text-[12px] font-semibold text-[#C5CAD6] block">
-              Định dạng xuất cho nhà in
+              Chế độ xuất file
             </label>
             <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
                   {
                     id: 'pdf-spread',
-                    title: 'PDF Trang đôi mở phẳng (Layflat)',
-                    desc: `${project.spreads.length} trang PDF · Phù hợp in Lab & Album bồi cứng`,
+                    title: 'PDF In Lab — Trang đôi mở phẳng',
+                    desc: `${project.spreads.length} tờ đôi · Chuẩn in Lab & Album bồi cứng`,
                   },
                   {
                     id: 'pdf-single',
-                    title: 'PDF Tách trang đơn rời (Indigo)',
-                    desc: `${project.spreads.length * 2} trang PDF · Phù hợp in nhanh HP Indigo / Offset`,
+                    title: 'PDF In Indigo — Tách trang đơn',
+                    desc: `${project.spreads.length * 2} trang rời · Chuẩn máy in HP Indigo / Offset`,
+                  },
+                  {
+                    id: 'pdf-client-demo',
+                    title: 'PDF Bản Demo gửi khách duyệt',
+                    desc: 'Dung lượng nhẹ, sắc nét, không dính dấu cắt xén',
                   },
                   {
                     id: 'jpg-current',
-                    title: 'Ảnh JPG độ phân giải cao',
-                    desc: `Chỉ xuất ${activeSpread.title} gửi máy rọi ảnh Lab`,
-                  },
-                  {
-                    id: 'png-current',
-                    title: 'Ảnh PNG không nén (Lossless)',
-                    desc: `Chỉ xuất ${activeSpread.title} giữ nguyên chi tiết`,
+                    title: 'Ảnh JPG 300 DPI (Tờ đang mở)',
+                    desc: `Xuất trực tiếp ${activeSpread.title} gửi máy rọi ảnh`,
                   },
                 ] as const
               ).map((opt) => (
@@ -193,85 +199,88 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           </div>
 
-          {/* Target Resolution DPI & Quality */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-semibold text-[#C5CAD6] block">
-                Độ phân giải xuất file
-              </label>
-              <select
-                value={targetDpi}
-                disabled={isExporting}
-                onChange={(e) => setTargetDpi(Number(e.target.value) as ExportOptions['targetDpi'])}
-                className="w-full px-3 py-2 text-[12.5px] font-mono bg-[#111215] border border-[#2E3340] rounded-md text-white outline-none cursor-pointer"
-              >
-                <option value={150}>150 DPI — Duyệt mẫu nhanh (nhẹ)</option>
-                <option value={250}>250 DPI — In Photobook tiêu chuẩn</option>
-                <option value={300}>300 DPI — Chuẩn nhà in chuyên nghiệp</option>
-                <option value={350}>350 DPI — In Mỹ thuật siêu nét</option>
-              </select>
-            </div>
+          {format !== 'pdf-client-demo' && (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[12px] font-semibold text-[#C5CAD6] block">
+                    Độ phân giải xuất file
+                  </label>
+                  <select
+                    value={targetDpi}
+                    disabled={isExporting}
+                    onChange={(e) =>
+                      setTargetDpi(Number(e.target.value) as ExportOptions['targetDpi'])
+                    }
+                    className="w-full px-3 py-2 text-[12.5px] font-mono bg-[#111215] border border-[#2E3340] rounded-md text-white outline-none cursor-pointer"
+                  >
+                    <option value={150}>150 DPI — Duyệt nhanh</option>
+                    <option value={250}>250 DPI — In Photobook tiêu chuẩn</option>
+                    <option value={300}>300 DPI — Chuẩn nhà in chuyên nghiệp</option>
+                    <option value={350}>350 DPI — In Mỹ thuật siêu nét</option>
+                  </select>
+                </div>
 
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[12px]">
-                <span className="font-semibold text-[#C5CAD6]">Chất lượng nén màu</span>
-                <span className="font-mono tabular-nums text-[#60A5FA]">
-                  {Math.round(jpegQuality * 100)}%
-                </span>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[12px]">
+                    <span className="font-semibold text-[#C5CAD6]">Chất lượng màu ảnh</span>
+                    <span className="font-mono tabular-nums text-[#60A5FA]">
+                      {Math.round(jpegQuality * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.85}
+                    max={0.99}
+                    step={0.01}
+                    disabled={isExporting || format === 'png-current'}
+                    value={jpegQuality}
+                    onChange={(e) => setJpegQuality(parseFloat(e.target.value))}
+                    className="w-full studio-slider mt-2"
+                  />
+                </div>
               </div>
-              <input
-                type="range"
-                min={0.85}
-                max={0.99}
-                step={0.01}
-                disabled={isExporting || format === 'png-current'}
-                value={jpegQuality}
-                onChange={(e) => setJpegQuality(parseFloat(e.target.value))}
-                className="w-full studio-slider mt-2"
-              />
-            </div>
-          </div>
 
-          {/* Print Shop Marks */}
-          <div className="p-3.5 rounded-lg bg-[#13151A] border border-[#262A33] space-y-2.5">
-            <div className="text-[12px] font-semibold text-[#C5CAD6]">
-              Ký hiệu kỹ thuật cho xưởng in (Prepress Marks)
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <label className="flex items-center gap-2 text-[12px] text-[#D8DCE6] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeBleed}
-                  disabled={isExporting}
-                  onChange={(e) => setIncludeBleed(e.target.checked)}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                />
-                <span>Tràn lề +{project.sizeSpec.bleedMm}mm</span>
-              </label>
-              <label className="flex items-center gap-2 text-[12px] text-[#D8DCE6] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeCropMarks}
-                  disabled={isExporting || format === 'pdf-single'}
-                  onChange={(e) => setIncludeCropMarks(e.target.checked)}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                />
-                <span>Dấu cắt góc (Crop)</span>
-              </label>
-              <label className="flex items-center gap-2 text-[12px] text-[#D8DCE6] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeSpineMarks}
-                  disabled={isExporting || format === 'pdf-single'}
-                  onChange={(e) => setIncludeSpineMarks(e.target.checked)}
-                  className="w-4 h-4 accent-[#2563EB] cursor-pointer"
-                />
-                <span>Dấu gập gáy giữa</span>
-              </label>
-            </div>
-          </div>
+              <div className="p-3.5 rounded-lg bg-[#13151A] border border-[#262A33] space-y-2.5">
+                <div className="text-[12px] font-semibold text-[#C5CAD6]">
+                  Ký hiệu kỹ thuật cho xưởng in (Prepress Marks)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <label className="flex items-center gap-2 text-[12px] text-[#D8DCE6] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeBleed}
+                      disabled={isExporting}
+                      onChange={(e) => setIncludeBleed(e.target.checked)}
+                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                    />
+                    <span>Tràn lề +{project.sizeSpec.bleedMm}mm</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-[12px] text-[#D8DCE6] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeCropMarks}
+                      disabled={isExporting || format === 'pdf-single'}
+                      onChange={(e) => setIncludeCropMarks(e.target.checked)}
+                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                    />
+                    <span>Dấu cắt góc (Crop)</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-[12px] text-[#D8DCE6] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeSpineMarks}
+                      disabled={isExporting || format === 'pdf-single'}
+                      onChange={(e) => setIncludeSpineMarks(e.target.checked)}
+                      className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                    />
+                    <span>Dấu gập gáy giữa</span>
+                  </label>
+                </div>
+              </div>
+            </>
+          )}
 
-          {/* Pre-flight Print Readiness Summary */}
           <div className="p-3.5 rounded-lg bg-[#111215] border border-[#262A33] space-y-2">
             <div className="flex items-center justify-between text-[12px]">
               <span className="text-[#8B92A2]">Khổ xuất thực tế:</span>
@@ -299,7 +308,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           </div>
 
-          {/* Export Progress Bar */}
           {isExporting && (
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between text-[12px]">
@@ -329,7 +337,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
         </div>
 
-        {/* Footer */}
         <div className="px-6 py-3.5 border-t border-[#262A33] bg-[#14161B] flex items-center justify-end gap-3">
           <button
             type="button"
